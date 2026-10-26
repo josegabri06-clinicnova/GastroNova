@@ -1,0 +1,323 @@
+{
+  "routing_model": {
+    "BUSCAR_CITA": [
+      "SELECCIONAR_ACCION"
+    ],
+    "SELECCIONAR_ACCION": [
+      "MODIFICAR_CITA",
+      "CANCELAR_CITA"
+    ],
+    "MODIFICAR_CITA": [],
+    "CANCELAR_CITA": []
+  },
+  "data_api_version": "3.0",
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "BUSCAR_CITA",
+      "title": "Mis Citas - Clínica ClinicNova",
+      "terminal": false,
+      "data": {
+        "citas_disponibles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "cita_001",
+              "title": "📅 12 Mar 2026 - 10:00",
+              "description": "👨‍⚕️ Dr. Luis Carlos · Revisión"
+            },
+            {
+              "id": "cita_002",
+              "title": "📅 20 Mar 2026 - 17:00",
+              "description": "👩‍⚕️ Dra. Ana · Limpieza"
+            }
+          ]
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario_busqueda",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "📋 Tus citas"
+              },
+              {
+                "type": "TextBody",
+                "text": "Selecciona la cita que quieres gestionar."
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "cita_seleccionada",
+                "label": "Citas activas",
+                "required": true,
+                "data-source": "${data.citas_disponibles}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continuar",
+                "on-click-action": {
+                  "name": "navigate",
+                  "next": {
+                    "type": "screen",
+                    "name": "SELECCIONAR_ACCION"
+                  },
+                  "payload": {
+                    "cita_id": "${form.cita_seleccionada}",
+                    "resumen_cita": ""
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "SELECCIONAR_ACCION",
+      "title": "Gestionar Cita - Clínica ClinicNova",
+      "terminal": false,
+      "data": {
+        "cita_id": {
+          "type": "string",
+          "__example__": "cita_001"
+        },
+        "resumen_cita": {
+          "type": "string",
+          "__example__": "📅 12 Mar 2026 - 10:00 · Dr. Luis Carlos · Revisión"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario_accion",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "¿Qué quieres hacer?"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.resumen_cita}"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "accion",
+                "label": "Selecciona una opción",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "modificar",
+                    "title": "✏️ Modificar cita"
+                  },
+                  {
+                    "id": "cancelar",
+                    "title": "🗑️ Cancelar cita"
+                  }
+                ]
+              },
+              {
+                "type": "Footer",
+                "label": "Continuar",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "cita_id": "${data.cita_id}",
+                    "accion": "${form.accion}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "MODIFICAR_CITA",
+      "title": "Modificar Cita - Clínica ClinicNova",
+      "terminal": true,
+      "data": {
+        "cita_id": {
+          "type": "string",
+          "__example__": "cita_001"
+        },
+        "trabajadores_disponibles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "1",
+              "title": "👨‍⚕️ Dr. Luis Carlos"
+            },
+            {
+              "id": "2",
+              "title": "👩‍⚕️ Dra. Ana"
+            }
+          ]
+        },
+        "horarios_disponibles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "10:00",
+              "title": "10:00"
+            },
+            {
+              "id": "11:00",
+              "title": "11:00"
+            }
+          ]
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario_modificar",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "✏️ Nueva fecha y horario"
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "doctor",
+                "label": "Doctor",
+                "required": true,
+                "data-source": "${data.trabajadores_disponibles}"
+              },
+              {
+                "type": "DatePicker",
+                "name": "nueva_fecha",
+                "label": "Nueva fecha",
+                "required": true,
+                "min-date": "2026-01-20",
+                "max-date": "2027-12-31",
+                "helper-text": "Selecciona el nuevo día",
+                "on-select-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "cita_id": "${data.cita_id}",
+                    "doctor": "${form.doctor}",
+                    "nueva_fecha": "${form.nueva_fecha}"
+                  }
+                }
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "nuevo_horario",
+                "label": "Horario disponible",
+                "required": true,
+                "data-source": "${data.horarios_disponibles}"
+              },
+              {
+                "type": "Footer",
+                "label": "Confirmar cambio",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "accion": "modificar",
+                    "cita_id": "${data.cita_id}",
+                    "doctor": "${form.doctor}",
+                    "nueva_fecha": "${form.nueva_fecha}",
+                    "nuevo_horario": "${form.nuevo_horario}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "CANCELAR_CITA",
+      "title": "Cancelar Cita - Clínica ClinicNova",
+      "terminal": true,
+      "data": {
+        "cita_id": {
+          "type": "string",
+          "__example__": "cita_001"
+        },
+        "resumen_cita": {
+          "type": "string",
+          "__example__": "📅 12 Mar 2026 - 10:00 · Dr. Luis Carlos · Revisión"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario_cancelar",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "🗑️ Cancelar cita"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.resumen_cita}"
+              },
+              {
+                "type": "TextBody",
+                "text": "¿Estás seguro de que quieres cancelar esta cita? Esta acción no se puede deshacer."
+              },
+              {
+                "type": "Footer",
+                "label": "Sí, cancelar cita",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "accion": "cancelar",
+                    "cita_id": "${data.cita_id}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 72" width="380" height="72" fill="none">
+  <defs>
+    <!-- Luminous Nova Gradient -->
+    <linearGradient id="novaGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="45%" stop-color="#0EA5E9" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+
+    <!-- Sparkle Glow Filter -->
+    <filter id="novaGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <linearGradient id="sparkleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#818CF8" />
+    </linearGradient>
+  </defs>
+
+  <!-- CLINIC (Bold, Executive, High-Precision Slate) -->
+  <g fill="#0F172A">
+    <!-- C -->
+    <path d="M 46 22 C 40 15 30 14 22 20 C 13 27 13 45 22 52 C 30 58 40 57 46 50 C 48 48 50 49 50 51 C 49 54 44 63 31 63 C 14 63 2 49 2 36 C 2 23 14 9 31 9 C 43 9 49 18 50 20 C 50 22 48 24 46 22 Z" />
+    
+    <!-- L -->
+    <rect x="58" y="10" width="11" height="52" rx="3.5" />
+    
+    <!-- I (First) -->
+    <rect x="78" y="24" width="11" height="38" rx="3.5" />
+    <circle cx="83.5" cy="15" r="5.5" />
+    
+    <!-- N -->
+    <path d="M 98 24 H 108 V 29 C 111 25 117 23 124 23 C 135 23 141 30 141 42 V 62 H 130 V 43 C 130 36 127 32 120 32 C 113 32 109 37 109 44 V 62 H 98 V 24 Z" />
+    
+    <!-- I (Second) with Micro Nova Accent -->
+    <rect x="151" y="24" width="11" height="38" rx="3.5" />
+    <circle cx="156.5" cy="15" r="5.5" />
+    
+    <!-- C (Second) -->
+    <path d="M 197 32 C 193 25 186 23 180 26 C 173 30 172 43 177 48 C 183 54 191 53 196 48 C 198 46 200 48 200 49 C 198 53 193 61 182 61 C 169 61 161 50 161 38 C 161 26 170 15 182 15 C 193 15 198 23 199 26 C 199 28 198 30 197 32 Z" />
+  </g>
+
+  <!-- NOVA (Vibrant, Fluid Electric Gradient with High-Tech Geometry) -->
+  <g fill="url(#novaGradient)">
+    <!-- N -->
+    <path d="M 215 10 H 227 L 249 46 V 10 H 260 V 62 H 249 L 226 25 V 62 H 215 V 10 Z" />
+
+    <!-- O (With Integrated Intelligent Core) -->
+    <path d="M 293 14 C 277 14 266 26 266 38 C 266 50 277 62 293 62 C 309 62 320 50 320 38 C 320 26 309 14 293 14 Z M 293 51 C 283 51 277 44 277 38 C 277 32 283 25 293 25 C 303 25 309 32 309 38 C 309 44 303 51 293 51 Z" />
+
+    <!-- V -->
+    <path d="M 322 16 H 334 L 347 52 L 360 16 H 372 L 353 62 H 341 L 322 16 Z" />
+
+    <!-- A -->
+    <path d="M 386 16 H 398 L 413 62 H 401 L 398 52 H 386 L 383 62 H 372 L 386 16 Z M 392 29 L 388 43 H 396 L 392 29 Z" transform="translate(-25, 0)" />
+  </g>
+
+  <!-- ICONIC NOVA SPARKLE ACCENT (High-Tech 4-point star on the top right) -->
+  <g transform="translate(362, 14)" filter="url(#novaGlow)">
+    <path d="M 0 -12 Q 0 0 12 0 Q 0 0 0 12 Q 0 0 -12 0 Q 0 0 0 -12 Z" fill="url(#sparkleGrad)" />
+    <circle cx="0" cy="0" r="2.5" fill="#FFFFFF" />
+  </g>
+</svg>

@@ -1,0 +1,232 @@
+{
+  "routing_model": {
+    "AGENDAR_CITA": []
+  },
+  "data_api_version": "3.0",
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "AGENDAR_CITA",
+      "title": "Agendar Cita - Clínica ClinicNova",
+      "terminal": true,
+      "data": {
+        "tratamientos_disponibles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "revision",
+              "title": "🔍 Revisión / Valoración inicial (30 min)"
+            },
+            {
+              "id": "limpieza",
+              "title": "✨ Limpieza dental / Higiene (30 min)"
+            },
+            {
+              "id": "extraccion",
+              "title": "🦷 Extracción muela del juicio / Cirugía (1 hora)"
+            },
+            {
+              "id": "empaste",
+              "title": "🛠️ Empaste / Reconstrucción (1 hora)"
+            },
+            {
+              "id": "endodoncia",
+              "title": "⚡ Endodoncia / Conducto (1 hora)"
+            },
+            {
+              "id": "implante",
+              "title": "🔩 Implante dental / Prótesis (1 hora)"
+            },
+            {
+              "id": "otro",
+              "title": "✏️ Otro tratamiento (especificar)"
+            }
+          ]
+        },
+        "trabajadores_disponibles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "1",
+              "title": "👨⚕️ Dr. Jose"
+            },
+            {
+              "id": "2",
+              "title": "👨⚕️ Dr. Manuel"
+            }
+          ]
+        },
+        "horarios_disponibles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "09:00",
+              "title": "🌅 09:00 - 10:00"
+            }
+          ]
+        },
+        "min_date": {
+          "type": "string",
+          "__example__": "2026-10-13"
+        },
+        "hay_horarios": {
+          "type": "boolean",
+          "__example__": true
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario_cita",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "📋 Datos del paciente"
+              },
+              {
+                "type": "TextInput",
+                "name": "nombre",
+                "label": "Nombre",
+                "input-type": "text",
+                "required": true,
+                "helper-text": "Escribe tu nombre"
+              },
+              {
+                "type": "TextInput",
+                "name": "apellidos",
+                "label": "Apellidos",
+                "input-type": "text",
+                "required": true,
+                "helper-text": "Escribe tus apellidos"
+              },
+              {
+                "type": "Dropdown",
+                "name": "tratamiento",
+                "label": "Tipo de tratamiento",
+                "required": true,
+                "data-source": "${data.tratamientos_disponibles}",
+                "on-select-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "doctor": "${form.doctor}",
+                    "fecha": "${form.fecha}",
+                    "tratamiento": "${form.tratamiento}"
+                  }
+                }
+              },
+              {
+                "type": "If",
+                "condition": "${form.tratamiento} == 'otro'",
+                "then": [
+                  {
+                    "type": "TextInput",
+                    "name": "motivo_otro",
+                    "label": "Describe qué tratamiento necesitas",
+                    "input-type": "text",
+                    "required": true,
+                    "helper-text": "Ej: Dolor en muela, cirugía, ortodoncia..."
+                  }
+                ]
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "doctor",
+                "label": "Doctor",
+                "required": true,
+                "data-source": "${data.trabajadores_disponibles}",
+                "on-select-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "doctor": "${form.doctor}",
+                    "fecha": "${form.fecha}",
+                    "tratamiento": "${form.tratamiento}"
+                  }
+                }
+              },
+              {
+                "type": "TextHeading",
+                "text": "📅 Fecha y horario"
+              },
+              {
+                "type": "DatePicker",
+                "name": "fecha",
+                "label": "Fecha de la cita",
+                "required": true,
+                "min-date": "${data.min_date}",
+                "max-date": "2026-12-31",
+                "helper-text": "Selecciona el día de tu cita",
+                "on-select-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "doctor": "${form.doctor}",
+                    "fecha": "${form.fecha}",
+                    "tratamiento": "${form.tratamiento}"
+                  }
+                }
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "horario",
+                "label": "Horario disponible",
+                "required": true,
+                "data-source": "${data.horarios_disponibles}"
+              },
+              {
+                "type": "Footer",
+                "label": "Confirmar cita",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "nombre": "${form.nombre}",
+                    "apellidos": "${form.apellidos}",
+                    "tratamiento": "${form.tratamiento}",
+                    "motivo_otro": "${form.motivo_otro}",
+                    "doctor": "${form.doctor}",
+                    "fecha": "${form.fecha}",
+                    "horario": "${form.horario}"
+                  }
+                },
+                "enabled": "${data.hay_horarios}"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
