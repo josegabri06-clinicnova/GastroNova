@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { DateTime } from "luxon";
 import {
   AppointmentRecord,
@@ -11,16 +11,37 @@ import {
   ComensalRecord,
 } from "./types";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey =
-  (typeof window === "undefined" ? process.env.SUPABASE_SERVICE_ROLE_KEY : undefined) ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "";
+let cachedSupabase: SupabaseClient | null = null;
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    persistSession: typeof window !== "undefined",
-    autoRefreshToken: typeof window !== "undefined",
+function getSupabaseClient(): SupabaseClient {
+  if (cachedSupabase) return cachedSupabase;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
+  const supabaseKey =
+    (typeof window === "undefined" ? process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() : undefined) ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    "";
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error(
+      "supabaseUrl is required. Configura NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en Vercel (Settings -> Environment Variables).",
+    );
+  }
+
+  cachedSupabase = createClient(supabaseUrl, supabaseKey, {
+    auth: {
+      persistSession: typeof window !== "undefined",
+      autoRefreshToken: typeof window !== "undefined",
+    },
+  });
+  return cachedSupabase;
+}
+
+/** Lazy proxy so Next.js build-time route collection never throws when env vars aren't injected yet. */
+export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    const client = getSupabaseClient();
+    const val = Reflect.get(client, prop, client);
+    return typeof val === "function" ? val.bind(client) : val;
   },
 });
 
