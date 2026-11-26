@@ -267,6 +267,7 @@ export default function AlbaranesPage() {
   const [draft, setDraft] = useState<PurchaseDoc | null>(null);
   const [draftError, setDraftError] = useState("");
   const [mobileDraftTab, setMobileDraftTab] = useState<"lines" | "original">("lines");
+  const [showWarnings, setShowWarnings] = useState(false);
   const [toast, setToast] = useState("");
   const [isExporting, setIsExporting] = useState(false);
 
@@ -1212,18 +1213,40 @@ export default function AlbaranesPage() {
 
               {/* Formulario Editable Derecha */}
               <div className={`lg:col-span-7 space-y-4 ${mobileDraftTab === "lines" ? "block" : "hidden lg:block"}`}>
-                {/* Alertas de IA y subida de precios */}
-                {Boolean(draft.extractionMeta?.warnings?.length) && (
-                  <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 text-xs text-[#92400E] space-y-1">
-                    {draft.extractionMeta?.warnings.map((w, i) => (
-                      <p key={i}>• {w}</p>
-                    ))}
+                {/* Resumen instantáneo arriba (sin scroll) */}
+                <div className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <span className="text-[#71717A] block">Base Imponible</span>
+                    <strong className="text-sm text-[#18181B]">{money(draftBreakdown.baseTotal)}</strong>
                   </div>
-                )}
+                  <div>
+                    <span className="text-[#71717A] block">IVA Total</span>
+                    <strong className="text-sm text-[#18181B]">{money(draftBreakdown.taxTotal)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#71717A] block">Total Calculado</span>
+                    <strong className="text-sm text-[#183B6B]">{money(draftTotalVal)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#71717A] block">Cuadre OCR</span>
+                    <strong
+                      className={`text-sm ${
+                        Math.abs(draftDelta) <= 0.02 ? "text-[#15803D]" : "text-[#B45309]"
+                      }`}
+                    >
+                      {draft.printedTotal !== undefined
+                        ? Math.abs(draftDelta) <= 0.02
+                          ? `✓ ${money(draft.printedTotal)}`
+                          : `Δ ${draftDelta.toFixed(2)} €`
+                        : "Sin pie"}
+                    </strong>
+                  </div>
+                </div>
 
+                {/* Alertas de subida de precios (si existen) */}
                 {Boolean(draft.extractionMeta?.priceAlerts?.length) && (
                   <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-3 text-xs text-[#991B1B] space-y-1">
-                    <p className="font-semibold">Alertas de variación de precio detectadas:</p>
+                    <p className="font-semibold">Subidas de precio detectadas:</p>
                     {draft.extractionMeta?.priceAlerts?.map((a, i) => (
                       <p key={i}>
                         • {a.productName}: {money(a.previousPrice)} → {money(a.newPrice)} ({a.diffPct > 0 ? `+${a.diffPct}%` : `${a.diffPct}%`})
@@ -1232,24 +1255,50 @@ export default function AlbaranesPage() {
                   </div>
                 )}
 
+                {/* Observaciones IA colapsadas por defecto salvo descuadre matemático */}
+                {Boolean(draft.extractionMeta?.warnings?.length) && (
+                  <div className="border border-[#FDE68A] bg-[#FFFBEB]/70 rounded-xl px-3 py-2 text-xs text-[#92400E]">
+                    <button
+                      type="button"
+                      onClick={() => setShowWarnings((v) => !v)}
+                      className="w-full flex items-center justify-between font-medium cursor-pointer text-left"
+                    >
+                      <span>
+                        {draft.extractionMeta!.warnings.length} observación(es) de lectura IA
+                      </span>
+                      <i
+                        aria-hidden="true"
+                        className={showWarnings || Math.abs(draftDelta) > 0.02 ? "ri-arrow-up-s-line" : "ri-arrow-down-s-line"}
+                      />
+                    </button>
+                    {(showWarnings || Math.abs(draftDelta) > 0.02) && (
+                      <div className="mt-2 pt-2 border-t border-[#FDE68A]/70 space-y-1">
+                        {draft.extractionMeta?.warnings.map((w, i) => (
+                          <p key={i}>• {w}</p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {draft.supplierNameRaw &&
                   !ops.suppliers.some((s) => s.id === draft.supplier) && (
-                    <div className="bg-[#EEF2F9] border border-[#D5E0F2] rounded-xl p-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="bg-[#EEF2F9] border border-[#D5E0F2] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
                       <span className="text-[#183B6B]">
-                        Proveedor detectado: <strong>{draft.supplierNameRaw}</strong>
+                        Proveedor nuevo detectado: <strong>{draft.supplierNameRaw}</strong>
                       </span>
                       <button
                         type="button"
                         onClick={handleQuickCreateSupplier}
-                        className="px-3 py-1 rounded-lg bg-[#183B6B] text-white font-medium cursor-pointer shrink-0"
+                        className="px-3 py-1.5 rounded-lg bg-[#183B6B] text-white font-medium cursor-pointer shrink-0 w-fit"
                       >
-                        + Dar de alta proveedor
+                        + Guardar proveedor en directorio
                       </button>
                     </div>
                   )}
 
-                {/* Cabecera */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {/* Cabecera espaciada (evita solapes del selector fecha en iOS Safari) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <label className="text-xs text-[#71717A] block mb-1">Tipo</label>
                     <select
@@ -1257,7 +1306,7 @@ export default function AlbaranesPage() {
                       onChange={(e) =>
                         setDraft({ ...draft, type: e.target.value as PurchaseDoc["type"] })
                       }
-                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-sm"
+                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-sm"
                     >
                       <option value="Albarán">Albarán</option>
                       <option value="Factura">Factura</option>
@@ -1270,7 +1319,7 @@ export default function AlbaranesPage() {
                       type="text"
                       value={draft.number}
                       onChange={(e) => setDraft({ ...draft, number: e.target.value })}
-                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-sm"
+                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -1279,7 +1328,7 @@ export default function AlbaranesPage() {
                       type="date"
                       value={draft.date}
                       onChange={(e) => setDraft({ ...draft, date: e.target.value })}
-                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-sm"
+                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -1287,8 +1336,13 @@ export default function AlbaranesPage() {
                     <select
                       value={draft.supplier}
                       onChange={(e) => setDraft({ ...draft, supplier: e.target.value })}
-                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-sm"
+                      className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-sm"
                     >
+                      {!ops.suppliers.some((s) => s.id === draft.supplier) && (
+                        <option value={draft.supplier}>
+                          {draft.supplierNameRaw ? `${draft.supplierNameRaw} (nuevo)` : "Proveedor nuevo"}
+                        </option>
+                      )}
                       {ops.suppliers.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -1298,53 +1352,50 @@ export default function AlbaranesPage() {
                   </div>
                 </div>
 
-                {/* Líneas editables móvil (tarjetas cómodas táctiles) */}
-                <div className="md:hidden space-y-2.5">
+                {/* Líneas editables móvil (tarjetas limpias orientadas a lectura clara) */}
+                <div className="md:hidden space-y-3">
                   {draft.lines.map((line, idx) => (
                     <div
                       key={idx}
-                      className="border border-[#E5E7EB] rounded-xl p-3 bg-[#FAFAFA] space-y-2 text-xs"
+                      className="border border-[#E5E7EB] rounded-xl p-3.5 bg-white space-y-2.5 text-xs shadow-2xs"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#18181B] truncate">
-                          Línea {idx + 1} · Neto {money(lineBase(line))}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Eliminar línea ${idx + 1}`}
-                          onClick={() =>
-                            setDraft({
-                              ...draft,
-                              lines: draft.lines.filter((_, i) => i !== idx),
-                            })
-                          }
-                          className="text-[#B91C1C] px-2 py-1 cursor-pointer"
-                        >
-                          <i aria-hidden="true" className="ri-delete-bin-line" />
-                        </button>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <input
+                            type="text"
+                            value={line.rawName || ""}
+                            placeholder={`Concepto línea ${idx + 1}`}
+                            onChange={(e) => {
+                              const next = [...draft.lines];
+                              next[idx] = { ...next[idx], rawName: e.target.value };
+                              setDraft({ ...draft, lines: next });
+                            }}
+                            className="w-full font-semibold text-sm text-[#18181B] border-0 border-b border-transparent focus:border-[#E5E7EB] px-0 py-0.5 bg-transparent"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-sm font-semibold text-[#183B6B]">
+                            {money(lineBase(line))}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Eliminar línea ${idx + 1}`}
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                lines: draft.lines.filter((_, i) => i !== idx),
+                              })
+                            }
+                            className="text-[#B91C1C] p-1 cursor-pointer"
+                          >
+                            <i aria-hidden="true" className="ri-delete-bin-line" />
+                          </button>
+                        </div>
                       </div>
-                      <select
-                        value={line.product}
-                        onChange={(e) => {
-                          const next = [...draft.lines];
-                          next[idx] = { ...next[idx], product: e.target.value };
-                          setDraft({ ...draft, lines: next });
-                        }}
-                        className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs bg-white"
-                      >
-                        <option value="unmatched">-- Sin vincular --</option>
-                        {ops.products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                      {line.rawName && (
-                        <p className="text-[11px] text-[#71717A] truncate">OCR: {line.rawName}</p>
-                      )}
-                      <div className="grid grid-cols-4 gap-2">
+
+                      <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="text-[10px] text-[#71717A] block">Cant.</label>
+                          <label className="text-[11px] text-[#71717A] block mb-0.5">Cantidad</label>
                           <input
                             type="number"
                             step="0.001"
@@ -1354,11 +1405,11 @@ export default function AlbaranesPage() {
                               next[idx] = { ...next[idx], qty: Number(e.target.value) };
                               setDraft({ ...draft, lines: next });
                             }}
-                            className="w-full border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-right bg-white"
+                            className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-right bg-[#FAFAFA]"
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] text-[#71717A] block">Precio</label>
+                          <label className="text-[11px] text-[#71717A] block mb-0.5">Precio (€)</label>
                           <input
                             type="number"
                             step="0.0001"
@@ -1368,25 +1419,11 @@ export default function AlbaranesPage() {
                               next[idx] = { ...next[idx], price: Number(e.target.value) };
                               setDraft({ ...draft, lines: next });
                             }}
-                            className="w-full border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-right bg-white"
+                            className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-right bg-[#FAFAFA]"
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] text-[#71717A] block">Dto%</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={line.discount}
-                            onChange={(e) => {
-                              const next = [...draft.lines];
-                              next[idx] = { ...next[idx], discount: Number(e.target.value) };
-                              setDraft({ ...draft, lines: next });
-                            }}
-                            className="w-full border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-right bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] text-[#71717A] block">IVA%</label>
+                          <label className="text-[11px] text-[#71717A] block mb-0.5">IVA %</label>
                           <select
                             value={line.tax}
                             onChange={(e) => {
@@ -1394,7 +1431,7 @@ export default function AlbaranesPage() {
                               next[idx] = { ...next[idx], tax: Number(e.target.value) };
                               setDraft({ ...draft, lines: next });
                             }}
-                            className="w-full border border-[#E5E7EB] rounded-lg px-1.5 py-1.5 bg-white"
+                            className="w-full border border-[#E5E7EB] rounded-lg px-2 py-1.5 bg-[#FAFAFA]"
                           >
                             {[0, 4, 5, 10, 21].map((t) => (
                               <option key={t} value={t}>
@@ -1403,6 +1440,28 @@ export default function AlbaranesPage() {
                             ))}
                           </select>
                         </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-[#71717A] block mb-0.5">
+                          Vínculo a catálogo (opcional)
+                        </label>
+                        <select
+                          value={line.product}
+                          onChange={(e) => {
+                            const next = [...draft.lines];
+                            next[idx] = { ...next[idx], product: e.target.value };
+                            setDraft({ ...draft, lines: next });
+                          }}
+                          className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                        >
+                          <option value="unmatched">Gasto / Concepto libre (sin vincular)</option>
+                          {ops.products.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   ))}
@@ -1564,34 +1623,6 @@ export default function AlbaranesPage() {
                   + Añadir línea manual
                 </button>
 
-                {/* Totales y Cuadre */}
-                <div className="bg-[#FAFAFA] border border-[#E5E7EB] rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div>
-                    <span className="text-[#71717A] block">Base Imponible</span>
-                    <strong className="text-sm text-[#18181B]">{money(draftBreakdown.baseTotal)}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[#71717A] block">Cuota IVA</span>
-                    <strong className="text-sm text-[#18181B]">{money(draftBreakdown.taxTotal)}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[#71717A] block">Total Calculado</span>
-                    <strong className="text-sm text-[#183B6B]">{money(draftTotalVal)}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[#71717A] block">Total Impreso (OCR)</span>
-                    <strong
-                      className={`text-sm ${
-                        Math.abs(draftDelta) <= 0.02 ? "text-[#15803D]" : "text-[#B45309]"
-                      }`}
-                    >
-                      {draft.printedTotal !== undefined
-                        ? `${money(draft.printedTotal)} (Δ ${draftDelta.toFixed(2)} €)`
-                        : "No detectado"}
-                    </strong>
-                  </div>
-                </div>
-
                 {(duplicateExists || draftError) && (
                   <p className="text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 rounded-lg">
                     {draftError ||
@@ -1601,34 +1632,34 @@ export default function AlbaranesPage() {
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E5E7EB] bg-white flex flex-wrap items-center justify-end gap-2">
+            <div className="px-4 sm:px-5 py-3 border-t border-[#E5E7EB] bg-white grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
               <button
                 type="button"
                 onClick={() => handleSaveDraft("Incidencia")}
-                className="px-3.5 py-2 rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] text-xs font-medium cursor-pointer"
+                className="px-3 py-2 rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] text-xs font-medium cursor-pointer"
               >
-                Marcar incidencia
+                Incidencia
               </button>
               <button
                 type="button"
                 onClick={() => handleSaveDraft("Pendiente de revisión")}
-                className="px-3.5 py-2 rounded-lg border border-[#E5E7EB] text-[#18181B] hover:bg-[#F4F4F5] text-xs font-medium cursor-pointer"
+                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-[#18181B] hover:bg-[#F4F4F5] text-xs font-medium cursor-pointer"
               >
-                Guardar borrador
+                Borrador
               </button>
               <button
                 type="button"
                 onClick={() => handleSaveDraft("Pagado")}
-                className="px-3.5 py-2 rounded-lg border border-[#D5E0F2] bg-[#EEF2F9] text-[#183B6B] hover:bg-[#E2E8F5] text-xs font-medium cursor-pointer"
+                className="px-3 py-2 rounded-lg border border-[#D5E0F2] bg-[#EEF2F9] text-[#183B6B] hover:bg-[#E2E8F5] text-xs font-medium cursor-pointer"
               >
-                Validar y marcar Pagado
+                Validar y Pagado
               </button>
               <button
                 type="button"
                 onClick={() => handleSaveDraft("Validado")}
-                className="px-4 py-2 rounded-lg bg-[#183B6B] hover:bg-[#122C52] text-white text-xs font-medium cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#183B6B] hover:bg-[#122C52] text-white text-xs font-semibold cursor-pointer"
               >
-                Validar documento
+                ✓ Validar
               </button>
             </div>
           </div>

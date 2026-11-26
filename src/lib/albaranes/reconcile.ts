@@ -58,7 +58,7 @@ export function parseEsNumber(
     return Number.isFinite(raw) ? { value: raw } : null;
   }
   if (typeof raw !== "string") return null;
-  const cleaned = raw.trim().replace(/[€%\s]/g, "");
+  const cleaned = raw.trim().replace(/[€$£%\s]/g, "").replace(/\b(EUR|USD)\b/gi, "");
   if (!cleaned) return null;
 
   // Handle "entregado/pedido" fraction strings like "2,724/5" or "6,45/6,65"
@@ -92,10 +92,21 @@ export function parseEsNumber(
   return Number.isFinite(n) ? { value: n } : null;
 }
 
+const EN_MONTHS: Record<string, string> = {
+  jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+  jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+  ene: "01", abr: "04", ago: "08", dic: "12",
+};
+
 export function parseEsDate(raw: string | undefined, fallback: string): string {
   if (!raw) return fallback;
   const s = raw.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const named = s.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}),?\s+(\d{4})/);
+  if (named) {
+    const mo = EN_MONTHS[named[1].toLowerCase()];
+    if (mo) return `${named[3]}-${mo}-${named[2].padStart(2, "0")}`;
+  }
   const m = s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
   if (!m) return fallback;
   const day = m[1].padStart(2, "0");
@@ -235,20 +246,11 @@ export function reconcileExtraction(
   const warnings: string[] = [...(raw.extraWarnings ?? [])];
   const ignoredNotes: string[] = [...(raw.ignoredNotes ?? [])];
 
-  const { supplier, matchedBy } = matchSupplier(
+  const { supplier } = matchSupplier(
     raw.supplierName,
     raw.supplierTax,
     catalog.suppliers,
   );
-  if (!supplier && (raw.supplierName || raw.supplierTax)) {
-    warnings.push(
-      `Proveedor «${raw.supplierName || raw.supplierTax}» no registrado aún en tu directorio. Se asigna provisionalmente para revisión.`,
-    );
-  } else if (matchedBy === "name" && raw.supplierTax) {
-    warnings.push(
-      `Proveedor emparejado por nombre (${supplier?.name}); CIF detectado: ${raw.supplierTax}.`,
-    );
-  }
 
   const lines: DocLine[] = [];
   let unmatchedProducts = 0;
@@ -280,6 +282,7 @@ export function reconcileExtraction(
     if (row.note) notes.push(row.note);
     if (parsedQty.ordered && parsedQty.ordered !== qty) {
       notes.push(`Entregado ${qty} de ${parsedQty.ordered}`);
+      warnings.push(`Cantidad parcial en «${cleanName}»: entregado ${qty} de ${parsedQty.ordered}.`);
     }
 
     const { product, score } = matchProduct(
@@ -289,9 +292,6 @@ export function reconcileExtraction(
     );
     if (!product) {
       unmatchedProducts++;
-      warnings.push(
-        `Línea «${cleanName}» sin coincidencia exacta en catálogo (revisar asignación de producto).`,
-      );
     }
 
     const tax =
@@ -299,17 +299,8 @@ export function reconcileExtraction(
         ? Math.round(parsedTax.value)
         : (product?.tax ?? 10);
 
-    if (product && parsedTax && Math.round(parsedTax.value) !== product.tax) {
-      warnings.push(
-        `IVA ${Math.round(parsedTax.value)} % aplicado según documento en «${product.name}» (ficha: ${product.tax} %).`,
-      );
-    }
-
     if (price <= 0.005 && (printedLineTotal ?? 0) === 0) {
-      notes.push("Bonificación / obsequio a coste 0 €");
-      warnings.push(
-        `Línea promocional detectada («${cleanName}», coste 0,00 €).`,
-      );
+      notes.push("Incl. / coste 0,00 €");
     } else if (printedLineTotal !== undefined && printedLineTotal >= 0) {
       const calc = cents(qty * price * (1 - discount / 100));
       if (Math.abs(calc - printedLineTotal) >= 0.009) {
@@ -354,7 +345,7 @@ export function reconcileExtraction(
       .toLowerCase();
 
     lines.push({
-      product: product?.id ?? catalog.products[0]?.id ?? "unmatched",
+      product: product?.id ?? "unmatched",
       rawName: cleanName,
       qty,
       unit:
@@ -420,7 +411,7 @@ export function reconcileExtraction(
 
   return {
     number: (raw.number ?? "").trim() || "S/N-" + Date.now().toString().slice(-4),
-    supplier: supplier?.id ?? catalog.suppliers[0]?.id ?? "s0",
+    supplier: supplier?.id ?? (raw.supplierName ? `new:${raw.supplierName}` : catalog.suppliers[0]?.id ?? "s0"),
     date: parseEsDate(raw.date, fallbackDate),
     type: docType,
     lines,
