@@ -1,18 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="64" height="64">
-  <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090D16" />
-      <stop offset="100%" stop-color="#030712" />
-    </linearGradient>
-  </defs>
-  <!-- Background Squircle -->
-  <rect x="4" y="4" width="92" height="92" rx="24" fill="url(#bgGrad)" />
-  <rect x="4" y="4" width="92" height="92" rx="24" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5" />
-  
-  <!-- Icono auténtico ClinicNova: Cruz médica redondeada + nodo digital satélite -->
-  <g transform="translate(3, 0)">
-    <rect x="25" y="18" width="24" height="64" rx="9" fill="#1D70EC" />
-    <rect x="9" y="38" width="32" height="24" rx="9" fill="#1D70EC" />
-    <circle cx="73" cy="50" r="11" fill="#1D70EC" />
-  </g>
+<svg width="512" height="512" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="24" height="24" rx="5.5" fill="#183B6B" />
+  <circle cx="12" cy="5.8" r="1.5" fill="#60A5FA" />
+  <rect x="4" y="8.2" width="16" height="2.6" rx="1.3" fill="#FFFFFF" />
+  <rect x="6.5" y="10.8" width="2" height="8.2" rx="1" fill="#DBEAFE" />
+  <rect x="15.5" y="10.8" width="2" height="8.2" rx="1" fill="#DBEAFE" />
 </svg>
