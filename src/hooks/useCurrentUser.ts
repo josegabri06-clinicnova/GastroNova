@@ -1,6 +1,5 @@
-
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { isSuperAdminEmail } from '@/utils/superadmin';
 
 export interface CurrentUser {
@@ -9,10 +8,9 @@ export interface CurrentUser {
   rol: string;
   especialidad: string;
   inicial: string;
-  clinicaNombre?: string;
+  restauranteNombre?: string;
   id_trabajador?: number | null;
-  id_clinica?: number | null;
-  isDoctor: boolean;
+  id_restaurante?: number | null;
   isAdmin: boolean;
 }
 
@@ -23,8 +21,7 @@ const defaultUser: CurrentUser = {
   especialidad: '',
   inicial: 'U',
   id_trabajador: null,
-  id_clinica: 1,
-  isDoctor: false,
+  id_restaurante: 1,
   isAdmin: true,
 };
 
@@ -37,9 +34,10 @@ export function useCurrentUser() {
 
     const fetchUser = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-        // If no authenticated session, stop loading
         if (!session?.user?.email) {
           if (!cancelled) setLoading(false);
           return;
@@ -47,106 +45,57 @@ export function useCurrentUser() {
 
         const authEmail = session.user.email.toLowerCase().trim();
         const userId = session.user.id;
-        const isSuper = isSuperAdminEmail(authEmail) || authEmail === 'josegabri06@gmail.com';
+        const isSuper = isSuperAdminEmail(authEmail);
 
-        // 1. Consultar si tiene enlace en usuarios_clinica
-        const { data: usuarioClinica } = await supabase
-          .from('usuarios_clinica')
-          .select('id_clinica, rol')
-          .eq('user_id', userId)
+        const { data: usuarioRestaurante } = await supabase
+          .from('usuarios_restaurante')
+          .select('id, id_restaurante, nombre, email, rol, activo')
+          .or(`user_id.eq.${userId},email.eq.${authEmail}`)
           .maybeSingle();
 
-        // Si es SuperAdmin / Jose Gabriel, forzar siempre rol Director / Administrador con selector de clínica
-        if (isSuper || usuarioClinica?.rol === 'superadmin') {
-          let selectedClinicId = usuarioClinica?.id_clinica || 1;
-          if (typeof window !== 'undefined') {
-            const stored = localStorage.getItem('clinicnova_superadmin_selected_clinic_id');
-            if (stored && /^\d+$/.test(stored)) {
-              selectedClinicId = Number(stored);
-            }
+        let selectedRestaurantId = usuarioRestaurante?.id_restaurante || 1;
+        if (isSuper && typeof window !== 'undefined') {
+          const stored = localStorage.getItem('gastronova_superadmin_selected_restaurant_id');
+          if (stored && /^\d+$/.test(stored)) {
+            selectedRestaurantId = Number(stored);
           }
-
-          let clinicName = 'Clínica Principal';
-          try {
-            const { data: cData } = await supabase
-              .from('clinicas')
-              .select('nombre_clinica')
-              .eq('id_clinica', selectedClinicId)
-              .maybeSingle();
-            if (cData?.nombre_clinica) {
-              clinicName = cData.nombre_clinica;
-            }
-          } catch (e) {
-            // fallback
-          }
-
-          if (!cancelled) {
-            setUser({
-              nombre: 'Jose Gabriel',
-              email: authEmail,
-              rol: 'SuperAdmin / Director',
-              especialidad: 'Dirección Médica & Multi-Clínica',
-              inicial: 'J',
-              clinicaNombre: clinicName,
-              id_trabajador: null,
-              id_clinica: selectedClinicId,
-              isDoctor: false,
-              isAdmin: true,
-            });
-          }
-          return;
         }
 
-        // 2. Consultar si está dado de alta en trabajadores_v2 por email
-        const { data: trabajador, error: trabajadorError } = await supabase
-          .from('trabajadores_v2')
-          .select('id_trabajador, id_clinica, nombre, email, rol, especialidad')
-          .eq('email', authEmail)
-          .maybeSingle();
-
-        if (trabajadorError) {
-          console.error('Error fetching trabajador:', trabajadorError);
+        let restaurantName = 'Restaurante GastroNova';
+        try {
+          const { data: rData } = await supabase
+            .from('restaurantes')
+            .select('nombre')
+            .eq('id_restaurante', selectedRestaurantId)
+            .maybeSingle();
+          if (rData?.nombre) {
+            restaurantName = rData.nombre;
+          }
+        } catch {
+          // ignore fallback
         }
+
+        const displayName =
+          usuarioRestaurante?.nombre ||
+          session.user.user_metadata?.full_name ||
+          session.user.user_metadata?.name ||
+          authEmail.split('@')[0];
+
+        const rawRole = (usuarioRestaurante?.rol || session.user.user_metadata?.role || (isSuper ? 'owner' : 'encargado')).toLowerCase();
+        const isAdm = isSuper || rawRole === 'owner' || rawRole === 'admin' || rawRole === 'gerente' || rawRole === 'encargado';
 
         if (!cancelled) {
-          if (trabajador && trabajador.nombre) {
-            const rawRole = (trabajador.rol || usuarioClinica?.rol || 'doctor').toLowerCase();
-            const isDoc = rawRole.includes('doctor') || rawRole.includes('dentista') || rawRole.includes('especialista');
-            const isAdm = rawRole.includes('admin') || rawRole.includes('superadmin') || (!isDoc && rawRole === 'propietario');
-
-            setUser({
-              nombre: trabajador.nombre,
-              email: trabajador.email ?? authEmail,
-              rol: trabajador.rol ?? (isAdm ? 'Administrador' : 'Doctor'),
-              especialidad: trabajador.especialidad ?? '',
-              inicial: trabajador.nombre.charAt(0).toUpperCase(),
-              id_trabajador: trabajador.id_trabajador,
-              id_clinica: trabajador.id_clinica || usuarioClinica?.id_clinica || 1,
-              isDoctor: isDoc,
-              isAdmin: isAdm,
-            });
-          } else {
-            const displayName =
-              session.user.user_metadata?.full_name ??
-              session.user.user_metadata?.name ??
-              authEmail.split('@')[0];
-
-            const rawRole = (usuarioClinica?.rol || session.user.user_metadata?.role || 'admin').toLowerCase();
-            const isDoc = rawRole.includes('doctor') || rawRole.includes('dentista');
-            const isAdm = !isDoc;
-
-            setUser({
-              nombre: displayName,
-              email: authEmail,
-              rol: isAdm ? 'Administrador' : 'Doctor',
-              especialidad: '',
-              inicial: displayName.charAt(0).toUpperCase(),
-              id_trabajador: null,
-              id_clinica: usuarioClinica?.id_clinica || 1,
-              isDoctor: isDoc,
-              isAdmin: isAdm,
-            });
-          }
+          setUser({
+            nombre: displayName,
+            email: authEmail,
+            rol: usuarioRestaurante?.rol || (isSuper ? 'Director de Operaciones' : 'Equipo GastroNova'),
+            especialidad: restaurantName,
+            inicial: displayName.charAt(0).toUpperCase(),
+            restauranteNombre: restaurantName,
+            id_trabajador: usuarioRestaurante?.id ?? null,
+            id_restaurante: selectedRestaurantId,
+            isAdmin: isAdm,
+          });
         }
       } catch (err) {
         console.error('Unexpected error in useCurrentUser:', err);
@@ -155,31 +104,26 @@ export function useCurrentUser() {
       }
     };
 
-    // Initial fetch
     fetchUser();
 
-    // Listen to custom clinic change event for SuperAdmin
-    const handleClinicChange = () => {
+    const handleRestaurantChange = () => {
       fetchUser();
     };
-    if (typeof window !== "undefined") {
-      window.addEventListener("clinicnova-superadmin-clinic-change", handleClinicChange);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('gastronova-superadmin-restaurant-change', handleRestaurantChange);
     }
 
-    // Listen to auth state changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
-      // Refetch user data on auth change
       fetchUser();
     });
 
-    // Cleanup on unmount
     return () => {
       cancelled = true;
       subscription.unsubscribe();
-      if (typeof window !== "undefined") {
-        window.removeEventListener("clinicnova-superadmin-clinic-change", handleClinicChange);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('gastronova-superadmin-restaurant-change', handleRestaurantChange);
       }
     };
   }, []);

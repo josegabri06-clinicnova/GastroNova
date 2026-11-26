@@ -12,70 +12,66 @@ export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
     {
       name: 'Inicio',
       path: '/admin/dashboard',
-      icon: 'ri-dashboard-3-line',
-      activeIcon: 'ri-dashboard-3-fill',
+      icon: 'ri-dashboard-line',
     },
     {
-      name: 'Citas',
-      path: '/admin/citas',
-      icon: 'ri-calendar-check-line',
-      activeIcon: 'ri-calendar-check-fill',
+      name: 'Sala',
+      path: '/admin/sala',
+      icon: 'ri-layout-grid-line',
     },
     {
-      name: 'Pacientes',
-      path: '/admin/pacientes',
-      icon: 'ri-user-heart-line',
-      activeIcon: 'ri-user-heart-fill',
+      name: 'Reservas',
+      path: '/admin/reservas',
+      icon: 'ri-calendar-line',
     },
     {
-      name: 'Facturas',
-      path: '/admin/facturas',
-      icon: 'ri-file-text-line',
-      activeIcon: 'ri-file-text-fill',
+      name: 'Albarán IA',
+      path: '/admin/albaranes',
+      icon: 'ri-camera-lens-line',
     },
   ];
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 lg:hidden shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]">
-      <div className="flex items-center justify-around h-16 px-2 max-w-lg mx-auto">
+    <nav
+      aria-label="Navegación rápida táctil"
+      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] lg:hidden shadow-[0_-4px_20px_rgba(24,24,27,0.06)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[max(0.35rem,env(safe-area-inset-bottom,0px))]"
+    >
+      <div className="flex items-center justify-around min-h-14 px-1.5 max-w-2xl mx-auto">
         {navItems.map((item) => {
-          const isActive = location.pathname.startsWith(item.path);
+          const isActive = location.pathname === item.path;
           return (
             <Link
               key={item.path}
               to={item.path}
-              className={`flex-1 flex flex-col items-center justify-center py-1 transition-all relative ${
-                isActive ? 'text-sky-600' : 'text-gray-500 hover:text-gray-800'
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex-1 min-h-[44px] flex flex-col items-center justify-center py-1 rounded-lg transition-colors ${
+                isActive ? 'text-[#183B6B]' : 'text-[#71717A] hover:text-[#18181B]'
               }`}
             >
-              <div
-                className={`w-10 h-7 flex items-center justify-center rounded-full transition-all ${
-                  isActive ? 'bg-sky-50' : 'bg-transparent'
+              <i
+                aria-hidden="true"
+                className={`${item.icon} text-lg leading-none ${isActive ? 'text-[#183B6B]' : ''}`}
+              ></i>
+              <span
+                className={`text-[11px] mt-1 tracking-tight leading-none ${
+                  isActive ? 'font-semibold text-[#183B6B]' : 'font-normal'
                 }`}
               >
-                <i className={`${isActive ? item.activeIcon : item.icon} text-xl`}></i>
-              </div>
-              <span className={`text-[10px] mt-0.5 tracking-tight font-medium ${isActive ? 'font-bold text-sky-600' : 'text-gray-500'}`}>
                 {item.name}
               </span>
-              {isActive && (
-                <span className="w-1 h-1 rounded-full bg-sky-500 absolute bottom-1"></span>
-              )}
             </Link>
           );
         })}
 
-        {/* Botón Menú / Más */}
         <button
           type="button"
           onClick={onOpenMenu}
-          className="flex-1 flex flex-col items-center justify-center py-1 text-gray-500 hover:text-gray-800 transition-colors cursor-pointer"
+          className="flex-1 min-h-[44px] flex flex-col items-center justify-center py-1 rounded-lg text-[#71717A] hover:text-[#18181B] transition-colors cursor-pointer"
+          aria-label="Abrir menú completo de GastroNova"
         >
-          <div className="w-10 h-7 flex items-center justify-center rounded-full bg-gray-50 hover:bg-gray-100 transition-colors">
-            <i className="ri-menu-4-line text-xl"></i>
-          </div>
-          <span className="text-[10px] mt-0.5 tracking-tight font-medium text-gray-500">
-            Menú
+          <i aria-hidden="true" className="ri-apps-2-line text-lg leading-none"></i>
+          <span className="text-[11px] mt-1 tracking-tight font-normal leading-none">
+            Más
           </span>
         </button>
       </div>

@@ -1,24 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { authErrorResponse, requireTenantAccess } from "@/lib/auth-server";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
-
-export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
-}
-
-/**
- * Endpoint para procesar el callback de Meta WhatsApp Embedded Signup
- */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
+    const reqRestId =
+      Number(body.restaurantId || body.clinicId || body.clinic_id || "0") || null;
+    const tenant = await requireTenantAccess(request, reqRestId, [
+      "propietario",
+      "administrador",
+    ]);
     const code = body.code;
-    const clinicId = body.clinicId || body.clinic_id || body.id_clinica;
+    const clinicId = tenant.restaurantId;
     let resolvedPhoneNumberId = body.phoneNumberId || body.phone_number_id || body.phoneNumber || body.phone_id;
     let resolvedWabaId = body.wabaId || body.waba_id;
     const displayPhoneNumber = body.displayPhoneNumber || body.display_phone_number || body.telefono || body.phone;
@@ -163,46 +157,6 @@ export async function POST(request: NextRequest) {
     const finalPhone = updates_display_phone || displayPhoneNumber;
 
     if (supabase) {
-      if (!targetClinicId && (resolvedWabaId || resolvedPhoneNumberId)) {
-        // Buscar si ya existe una clínica con este WABA o Phone ID
-        const { data: existingClinic } = await supabase
-          .from("clinicas")
-          .select("id_clinica")
-          .or(`whatsapp_waba_id.eq.${resolvedWabaId},waba_id.eq.${resolvedWabaId},whatsapp_phone_number_id.eq.${resolvedPhoneNumberId},phone_number_id.eq.${resolvedPhoneNumberId}`)
-          .maybeSingle();
-
-        if (existingClinic?.id_clinica) {
-          targetClinicId = existingClinic.id_clinica;
-        } else {
-          // Crear nueva clínica para este cliente
-          const { data: newClinic } = await supabase
-            .from("clinicas")
-            .insert({
-              nombre_clinica: "Nueva Clínica Dental",
-              telefono: finalPhone ? String(finalPhone).replace(/\D/g, "") : "",
-              whatsapp_display_phone_number: finalPhone ? String(finalPhone).replace(/\D/g, "") : "",
-              waba_id: resolvedWabaId ? String(resolvedWabaId) : null,
-              whatsapp_waba_id: resolvedWabaId ? String(resolvedWabaId) : null,
-              phone_number_id: resolvedPhoneNumberId ? String(resolvedPhoneNumberId) : null,
-              whatsapp_phone_number_id: resolvedPhoneNumberId ? String(resolvedPhoneNumberId) : null,
-              whatsapp_connection_status: "connected",
-              whatsapp_provisioning_status: "ready",
-              automation_enabled: true,
-              human_takeover_enabled: true,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            })
-            .select("id_clinica")
-            .single();
-
-          if (newClinic?.id_clinica) {
-            targetClinicId = newClinic.id_clinica;
-            console.log(`[Embedded Signup] 🏥 Nueva clínica creada en Supabase con ID #${targetClinicId}`);
-          }
-        }
-      }
-
-      // Si tenemos targetClinicId, actualizar sus credenciales
       if (targetClinicId && (resolvedPhoneNumberId || resolvedWabaId || finalPhone)) {
         const updates: Record<string, any> = {
           updated_at: new Date().toISOString(),
@@ -211,11 +165,9 @@ export async function POST(request: NextRequest) {
         };
 
         if (resolvedPhoneNumberId) {
-          updates.phone_number_id = String(resolvedPhoneNumberId);
           updates.whatsapp_phone_number_id = String(resolvedPhoneNumberId);
         }
         if (resolvedWabaId) {
-          updates.waba_id = String(resolvedWabaId);
           updates.whatsapp_waba_id = String(resolvedWabaId);
         }
         if (finalPhone) {
@@ -225,11 +177,9 @@ export async function POST(request: NextRequest) {
         }
 
         await supabase
-          .from("clinicas")
+          .from("restaurantes")
           .update(updates)
-          .eq("id_clinica", targetClinicId);
-
-        console.log(`[Embedded Signup] ✅ Clínica #${targetClinicId} actualizada con WABA: ${resolvedWabaId}, PhoneID: ${resolvedPhoneNumberId}`);
+          .eq("id_restaurante", targetClinicId);
       }
     }
 
@@ -245,27 +195,20 @@ export async function POST(request: NextRequest) {
       console.error("[Embedded Signup] Error en provisión automática:", provErr);
     }
 
-    return NextResponse.json(
-      {
-        success: true,
-        message: "WhatsApp Business Account conectada y aprovisionada con éxito",
-        data: {
-          clinicId: targetClinicId,
-          phone_number_id: resolvedPhoneNumberId,
-          waba_id: resolvedWabaId,
-          display_phone_number: updates_display_phone || displayPhoneNumber || "",
-          phone: updates_display_phone || displayPhoneNumber || "",
-          provisioning: provisioningResult,
-        },
+    return NextResponse.json({
+      success: true,
+      message: "WhatsApp Business Account conectada y aprovisionada con éxito",
+      data: {
+        restaurantId: targetClinicId,
+        phone_number_id: resolvedPhoneNumberId,
+        waba_id: resolvedWabaId,
+        display_phone_number: updates_display_phone || displayPhoneNumber || "",
+        phone: updates_display_phone || displayPhoneNumber || "",
+        provisioning: provisioningResult,
       },
-      { headers: corsHeaders }
-    );
-  } catch (error: any) {
-    console.error("[Embedded Signup] Error procesando onboarding:", error);
-    return NextResponse.json(
-      { success: false, error: error.message || "Error interno del servidor" },
-      { status: 500, headers: corsHeaders }
-    );
+    });
+  } catch (error) {
+    return authErrorResponse(error);
   }
 }
 

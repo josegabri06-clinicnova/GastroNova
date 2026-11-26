@@ -1,253 +1,224 @@
+import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { isSuperAdminEmail } from '@/utils/superadmin';
-import ClinicNovaLogo from '../../components/ClinicNovaLogo';
-import { useDoctorSession } from '@/context/DoctorSessionContext';
+import GastroNovaLogo from '../../components/GastroNovaLogo';
+import { useRestaurant } from '../../context/RestaurantContext';
 
 interface SidebarProps {
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
   onOpenInstall?: () => void;
+  onOpenPinSwitcher?: () => void;
   userName: string;
   userEmail: string;
   userInicial: string;
 }
 
-const menuItems = [
+interface MenuItem {
+  name: string;
+  path: string;
+  icon: string;
+  section: string;
+}
+
+interface MenuGroup {
+  label: string;
+  items: MenuItem[];
+}
+
+const menuGroups: MenuGroup[] = [
   {
-    name: 'Dashboard',
-    path: '/admin/dashboard',
-    icon: 'ri-dashboard-line',
+    label: 'Sala y Reservas',
+    items: [
+      { name: 'Resumen', path: '/admin/dashboard', icon: 'ri-dashboard-line', section: 'dashboard' },
+      { name: 'Plano de sala', path: '/admin/sala', icon: 'ri-layout-grid-line', section: 'sala' },
+      { name: 'Reservas', path: '/admin/reservas', icon: 'ri-calendar-line', section: 'reservas' },
+      { name: 'Clientes', path: '/admin/comensales', icon: 'ri-user-line', section: 'comensales' },
+      { name: 'WhatsApp', path: '/admin/chat', icon: 'ri-whatsapp-line', section: 'chat' },
+    ],
   },
   {
-    name: 'Equipo & Doctores',
-    path: '/admin/equipo',
-    icon: 'ri-team-line',
-    badge: 'PIN',
+    label: 'Compras IA y Finanzas',
+    items: [
+      { name: 'Albaranes y facturas', path: '/admin/albaranes', icon: 'ri-file-list-3-line', section: 'albaranes' },
+      { name: 'Proveedores y precios', path: '/admin/proveedores', icon: 'ri-truck-line', section: 'proveedores' },
+      { name: 'Materias y escandallos', path: '/admin/productos', icon: 'ri-restaurant-2-line', section: 'productos' },
+      { name: 'Control de caja', path: '/admin/caja', icon: 'ri-safe-2-line', section: 'caja' },
+      { name: 'Ventas TPV', path: '/admin/ventas', icon: 'ri-bar-chart-2-line', section: 'ventas' },
+      { name: 'Cuenta P&G', path: '/admin/pg', icon: 'ri-funds-line', section: 'pg' },
+      { name: 'Informes fiscales', path: '/admin/informes-fiscales', icon: 'ri-government-line', section: 'informes-fiscales' },
+    ],
   },
   {
-    name: 'Clínicas',
-    path: '/admin/clinicas',
-    icon: 'ri-hospital-line',
-    superAdminOnly: true,
-    badge: 'SuperAdmin',
-  },
-  {
-    name: 'Pacientes',
-    path: '/admin/pacientes',
-    icon: 'ri-user-heart-line',
-  },
-  {
-    name: 'Citas',
-    path: '/admin/citas',
-    icon: 'ri-calendar-check-line',
-  },
-  {
-    name: 'Chat WhatsApp',
-    path: '/admin/chat',
-    icon: 'ri-whatsapp-line',
-    badge: 'En vivo',
-  },
-  {
-    name: 'Historial Médico',
-    path: '/admin/historial-medico',
-    icon: 'ri-file-list-3-line',
-  },
-  {
-    name: 'Procesar Factura IA',
-    path: '/admin/procesar-factura',
-    icon: 'ri-sparkling-line',
-  },
-  {
-    name: 'Facturas',
-    path: '/admin/facturas',
-    icon: 'ri-file-text-line',
-  },
-  {
-    name: 'Informes Fiscales',
-    path: '/admin/informes-fiscales',
-    icon: 'ri-bar-chart-box-line',
-  },
-  {
-    name: 'Configuración',
-    path: '/admin/configuracion',
-    icon: 'ri-settings-3-line',
+    label: 'Equipo y Sistema',
+    items: [
+      { name: 'Horarios y fichajes', path: '/admin/horarios', icon: 'ri-time-line', section: 'horarios' },
+      { name: 'Equipo y multi-local', path: '/admin/equipo', icon: 'ri-team-line', section: 'equipo' },
+      { name: 'Configuración', path: '/admin/configuracion', icon: 'ri-settings-3-line', section: 'configuracion' },
+    ],
   },
 ];
 
-export default function Sidebar({ isOpen, onToggle, onClose, onOpenInstall, userName, userEmail, userInicial }: SidebarProps) {
+export default function Sidebar({
+  isOpen,
+  onClose,
+  onOpenPinSwitcher,
+  userName,
+  userInicial,
+}: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isDoctorMode, activeDoctor, exitDoctorMode } = useDoctorSession();
+  const { locations, activeLocation, switchLocation, activeStaff, canAccess } = useRestaurant();
 
-  // Check if user is superadmin
-  const isSuperAdmin = isSuperAdminEmail(userEmail);
-
-  const handleMenuItemClick = () => {
-    // Cerrar sidebar en móvil al hacer clic en un ítem
-    onClose();
-  };
-
-  const handleLockDoctorMode = () => {
-    exitDoctorMode();
-    navigate('/admin/perfiles');
-  };
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && window.innerWidth < 1024) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   return (
     <>
-      {/* Mobile Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-30 lg:hidden"
+          className="fixed inset-0 bg-black/35 backdrop-blur-xs z-40 lg:hidden transition-opacity"
           onClick={onClose}
+          aria-hidden="true"
         />
       )}
 
-      {/* Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-72 lg:w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } ${!isOpen && 'lg:w-20'}`}
+        aria-label="Menú principal"
+        className={`fixed lg:static inset-y-0 left-0 z-50 lg:z-40 h-[100svh] lg:h-auto w-[min(18rem,82dvw)] bg-white border-r border-[#E5E7EB] text-[#18181B] transform transition-all duration-200 ease-out flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] ${
+          isOpen ? 'translate-x-0 lg:w-64' : '-translate-x-full lg:translate-x-0 lg:w-16'
+        }`}
       >
-        <div className="flex flex-col h-full">
-          {/* Logo oficial de ClinicNova (Tipografía Espectacular) */}
-          <div className="flex items-center justify-between h-16 px-5 border-b border-gray-200">
-            <Link to={isDoctorMode ? "/admin/citas" : "/admin/dashboard"} className="flex items-center group py-2">
-              {isOpen ? (
-                <ClinicNovaLogo size="md" />
-              ) : (
-                <img
-                  src="/favicon.svg"
-                  alt="CN"
-                  className="w-8 h-8 rounded-xl shadow-xs group-hover:scale-105 transition-transform"
-                />
-              )}
-            </Link>
-            {/* Botón cerrar en móvil */}
-            <button
-              onClick={onClose}
-              className="lg:hidden w-8 h-8 flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-            >
-              <i className="ri-close-line text-xl"></i>
-            </button>
-          </div>
-
-          {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto py-4">
-            <ul className="space-y-1 px-3">
-              {menuItems.map((item) => {
-                // Si estamos en Modo Doctor con PIN, aislar estrictamente a tareas clínicas
-                if (isDoctorMode) {
-                  const doctorAllowedPaths = ['/admin/dashboard', '/admin/citas', '/admin/pacientes', '/admin/historial-medico'];
-                  if (!doctorAllowedPaths.includes(item.path)) {
-                    return null;
-                  }
-                }
-
-                // Hide superadmin-only items for non-superadmin users
-                if (item.superAdminOnly && !isSuperAdmin) {
-                  return null;
-                }
-
-                const isActive = location.pathname === item.path;
-                let itemName = item.name;
-                if (isDoctorMode) {
-                  if (item.path === '/admin/dashboard') itemName = 'Mi Día';
-                  if (item.path === '/admin/citas') itemName = 'Mi Agenda';
-                }
-
-                return (
-                  <li key={item.path}>
-                    <Link
-                      to={item.path}
-                      onClick={handleMenuItemClick}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                        isActive
-                          ? 'bg-sky-50 text-sky-600 font-semibold shadow-2xs'
-                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 font-medium'
-                      }`}
-                    >
-                      <i className={`${item.icon} text-xl ${isActive ? 'text-sky-600' : 'text-gray-500'}`}></i>
-                      {isOpen && (
-                        <div className="flex items-center justify-between flex-1 min-w-0">
-                          <span className="truncate">{itemName}</span>
-                          {item.badge && !isDoctorMode && (
-                            <span
-                              className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 ${
-                                item.badge === 'En vivo'
-                                  ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-300'
-                                  : 'bg-indigo-500/10 text-indigo-700 border border-indigo-200/50'
-                              }`}
-                            >
-                              {item.badge === 'En vivo' && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                              )}
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-
-            {/* Botón de Bloqueo / Cambio de Doctor para ordenador compartido */}
-            {isDoctorMode ? (
-              <div className="p-3 mx-2 mt-4 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={handleLockDoctorMode}
-                  className="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors"
-                  title="Bloquear pantalla y cambiar de doctor"
-                >
-                  <i className="ri-lock-line text-sm"></i>
-                  {isOpen ? <span>Bloquear / Cambiar Doctor</span> : null}
-                </button>
-              </div>
+        {/* Cabecera / Marca */}
+        <div className="flex items-center justify-between h-16 px-5 border-b border-[#E5E7EB]">
+          <Link to="/admin/dashboard" className="flex items-center py-2">
+            {isOpen ? (
+              <GastroNovaLogo size="md" />
             ) : (
-              <div className="p-3 mx-2 mt-4 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    exitDoctorMode();
-                    navigate('/admin/perfiles');
-                  }}
-                  className="w-full py-2 px-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                  title="Bloquear pantalla y volver a la selección de perfiles con PIN"
-                >
-                  <i className="ri-lock-password-line text-teal-600 text-sm"></i>
-                  {isOpen ? <span>Cambiar Perfil (PIN)</span> : null}
-                </button>
+              <GastroNovaLogo layout="symbol-only" size="md" />
+            )}
+          </Link>
+          <button
+            onClick={onClose}
+            className="lg:hidden w-8 h-8 flex items-center justify-center text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5] rounded-lg transition-colors cursor-pointer"
+            aria-label="Cerrar menú"
+          >
+            <i className="ri-close-line text-lg"></i>
+          </button>
+        </div>
+
+        {/* Selector Multi-Local y Estado */}
+        {isOpen && (
+          <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#FAFAFA] space-y-1.5">
+            {locations.length > 1 ? (
+              <select
+                value={activeLocation.id_restaurante}
+                onChange={(e) => switchLocation(Number(e.target.value))}
+                aria-label="Seleccionar restaurante"
+                className="w-full text-xs font-semibold text-[#18181B] bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 cursor-pointer"
+              >
+                {locations.map((loc) => (
+                  <option key={loc.id_restaurante} value={loc.id_restaurante}>
+                    {loc.nombre}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <p className="text-sm font-semibold text-[#18181B] truncate leading-tight">
+                {activeLocation.nombre}
+              </p>
+            )}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                <span className="text-xs text-[#71717A]">WhatsApp conectado</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/equipo')}
+                className="text-[11px] font-medium text-[#183B6B] hover:underline cursor-pointer"
+              >
+                + Local
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Navegación Principal */}
+        <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-4">
+          {menuGroups.map((group) => {
+            const visibleItems = group.items.filter((item) => canAccess(item.section));
+            if (!visibleItems.length) return null;
+            return (
+              <div key={group.label}>
+                {isOpen && (
+                  <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+                    {group.label}
+                  </p>
+                )}
+                <ul className="space-y-0.5">
+                  {visibleItems.map((item) => {
+                    const isActive = location.pathname === item.path;
+                    return (
+                      <li key={item.path}>
+                        <Link
+                          to={item.path}
+                          onClick={onClose}
+                          className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[#EEF2F9] text-[#183B6B] font-semibold'
+                              : 'text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B] font-normal'
+                          }`}
+                        >
+                          <i
+                            className={`${item.icon} text-base ${
+                              isActive ? 'text-[#183B6B]' : 'text-[#71717A]'
+                            }`}
+                          ></i>
+                          {isOpen && <span className="truncate">{item.name}</span>}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* Perfil Activo / Selector PIN */}
+        <div className="border-t border-[#E5E7EB] p-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (onOpenPinSwitcher) onOpenPinSwitcher();
+              else navigate('/admin/dashboard');
+              onClose();
+            }}
+            className="w-full flex items-center gap-3 hover:bg-[#F4F4F5] rounded-lg p-2 transition-colors cursor-pointer text-left"
+          >
+            <div className="w-8 h-8 bg-[#EEF2F9] text-[#183B6B] border border-[#D5E0F2] rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold">
+              {userInicial}
+            </div>
+            {isOpen && (
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-[#18181B] truncate leading-tight">
+                  {userName}
+                </p>
+                <p className="text-xs text-[#71717A] truncate capitalize">
+                  {activeStaff.rol} · Cambiar PIN
+                </p>
               </div>
             )}
-          </nav>
-
-          {/* User Profile */}
-          <div className="border-t border-gray-200 p-3">
-            <button
-              onClick={() => { navigate('/admin/perfil'); onClose(); }}
-              className="w-full flex items-center gap-3 hover:bg-gray-50 rounded-xl p-2 transition-colors cursor-pointer text-left group"
-            >
-              <div className="w-9 h-9 bg-sky-100 rounded-full flex items-center justify-center flex-shrink-0 group-hover:bg-sky-200 transition-colors">
-                <span className="text-sky-600 text-xs font-bold">{userInicial}</span>
-              </div>
-              {isOpen && (
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-gray-900 truncate">
-                    {userName}
-                  </p>
-                  <p className="text-[11px] text-gray-500 truncate">{userEmail}</p>
-                </div>
-              )}
-              {isOpen && (
-                <div className="w-5 h-5 flex items-center justify-center text-gray-400 group-hover:text-gray-600 flex-shrink-0">
-                  <i className="ri-arrow-right-s-line text-base"></i>
-                </div>
-              )}
-            </button>
-          </div>
+          </button>
         </div>
       </aside>
     </>

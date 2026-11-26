@@ -51,6 +51,134 @@ export const MASTER_FLOWS: MasterFlow[] = [
 ];
 
 export const MASTER_TEMPLATES: MasterTemplate[] = [
+  // ==============================================================================
+  // 🍽️ PLANTILLAS OFICIALES DE HOSTELERÍA Y RESTAURANTES (GASTRONOVA)
+  // ==============================================================================
+  // 1. reserva_mesa_confirmacion
+  {
+    key: "reserva_mesa_confirmacion",
+    name: "reserva_mesa_confirmacion",
+    language: "es",
+    category: "UTILITY",
+    version: 1,
+    active: true,
+    required: true,
+    components: [
+      {
+        type: "BODY",
+        text: "¡Hola {{1}}! 🍽️ Te confirmamos que tu mesa en *{{2}}* está reservada con éxito:\n\n📅 Fecha: {{3}}\n⏰ Hora: {{4}}\n👥 Personas: {{5}}\n📍 Zona: {{6}}\n\nSi necesitas modificar o cancelar tu reserva, responde directamente a este WhatsApp. ¡Te esperamos!",
+        example: {
+          body_text: [["Carlos", "Restaurante Piloto Madrid", "28/10/2026", "14:00 h", "4 comensales", "Salón Principal"]],
+        },
+      },
+    ],
+  },
+  // 2. reconfirmacion_mesa_3h (Disparado automáticamente por Vercel Cron a T-3h)
+  {
+    key: "reconfirmacion_mesa_3h",
+    name: "reconfirmacion_mesa_3h",
+    language: "es",
+    category: "UTILITY",
+    version: 1,
+    active: true,
+    required: true,
+    components: [
+      {
+        type: "BODY",
+        text: "¡Hola {{1}}! 🍽️ En 3 horas te esperamos en *{{2}}* para tu reserva de *{{3}} personas* a las *{{4}}*.\n\nPor favor, selecciona una opción abajo para reconfirmar tu mesa:",
+        example: {
+          body_text: [["Carlos", "Restaurante Piloto Madrid", "4", "14:00 h"]],
+        },
+      },
+      {
+        type: "BUTTONS",
+        buttons: [
+          {
+            type: "QUICK_REPLY",
+            text: "Sí, confirmamos mesa",
+          },
+          {
+            type: "QUICK_REPLY",
+            text: "Liberar mesa",
+          },
+        ],
+      },
+    ],
+  },
+  // 3. modificacion_reserva_mesa
+  {
+    key: "modificacion_reserva_mesa",
+    name: "modificacion_reserva_mesa",
+    language: "es",
+    category: "UTILITY",
+    version: 1,
+    active: true,
+    required: true,
+    components: [
+      {
+        type: "BODY",
+        text: "¡Hola {{1}}! 🔄 Tu reserva en *{{2}}* ha sido modificada con éxito:\n\n📅 Nueva Fecha: {{3}}\n⏰ Nueva Hora: {{4}}\n👥 Personas: {{5}}\n\nTu mesa ha sido actualizada en nuestro sistema. ¡Muchas gracias!",
+        example: {
+          body_text: [["Carlos", "Restaurante Piloto Madrid", "28/10/2026", "21:30 h", "2 comensales"]],
+        },
+      },
+    ],
+  },
+  // 4. cancelacion_reserva_mesa
+  {
+    key: "cancelacion_reserva_mesa",
+    name: "cancelacion_reserva_mesa",
+    language: "es",
+    category: "UTILITY",
+    version: 1,
+    active: true,
+    required: true,
+    components: [
+      {
+        type: "BODY",
+        text: "¡Hola {{1}}! ❌ Te confirmamos que tu reserva del {{2}} a las {{3}} en *{{4}}* ha sido cancelada.\n\nAgradecemos que nos hayas avisado para liberar la mesa. ¡Esperamos recibirte pronto!",
+        example: {
+          body_text: [["Carlos", "28/10/2026", "14:00 h", "Restaurante Piloto Madrid"]],
+        },
+      },
+    ],
+  },
+  // 5. bienvenida_carta_reservas
+  {
+    key: "bienvenida_carta_reservas",
+    name: "bienvenida_carta_reservas",
+    language: "es",
+    category: "MARKETING",
+    version: 1,
+    active: true,
+    required: true,
+    components: [
+      {
+        type: "BODY",
+        text: "¡Hola! 👋 Te damos la bienvenida a *{{1}}* 🍽️🍷\n\n¿Quieres reservar mesa o ver nuestra carta? Pulsa una opción abajo 👇\n\nHorario de cocina: {{2}}",
+        example: {
+          body_text: [["Restaurante Piloto Madrid", "M-D 13:30-16:30 / 20:30-23:30"]],
+        },
+      },
+      {
+        type: "BUTTONS",
+        buttons: [
+          {
+            type: "QUICK_REPLY",
+            text: "Reservar mesa",
+          },
+          {
+            type: "QUICK_REPLY",
+            text: "Ver Carta",
+          },
+          {
+            type: "QUICK_REPLY",
+            text: "Mis Reservas",
+          },
+        ],
+      },
+    ],
+  },
   // 1. confirmacion_cita
   {
     key: "confirmacion_cita",
@@ -398,43 +526,59 @@ export async function getClientWhatsAppConfig(clientId: number): Promise<WhatsAp
 }
 
 /**
- * Localiza el cliente a partir del Phone Number ID que recibe el webhook
+ * Localiza el restaurante a partir del Phone Number ID que recibe el webhook (Multi-Tenant)
  */
 export async function getClientByPhoneNumberId(phoneNumberId?: string): Promise<WhatsAppClient | null> {
-  if (!supabase || !phoneNumberId) return null;
+  if (!supabase) return null;
 
-  const cleanId = String(phoneNumberId).trim();
+  const cleanId = String(phoneNumberId || "").trim();
 
   try {
-    const { data, error } = await supabase
-      .from("clinicas")
+    let query = supabase
+      .from("restaurantes")
       .select("*")
-      .eq("activo", true)
-      .or(`whatsapp_phone_number_id.eq.${cleanId},phone_number_id.eq.${cleanId}`)
-      .maybeSingle();
+      .eq("activo", true);
 
-    if (!error && data) {
+    if (cleanId) {
+      query = query.or(`whatsapp_phone_number_id.eq.${cleanId},telefono.eq.${cleanId}`);
+    }
+
+    let { data, error } = await query.maybeSingle();
+
+    // Si aún no hay un phone_number_id específico configurado (desarrollo o fase inicial),
+    // vinculamos automáticamente con el restaurante piloto (ID 1)
+    if (!data) {
+      const { data: firstRest } = await supabase
+        .from("restaurantes")
+        .select("*")
+        .eq("activo", true)
+        .order("id_restaurante", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      data = firstRest;
+    }
+
+    if (data) {
       return {
-        id_clinica: data.id_clinica,
-        nombre_clinica: data.nombre_clinica || "Clínica Dental",
-        telefono: data.telefono || data.whatsapp_display_phone_number || "",
-        whatsapp_waba_id: data.whatsapp_waba_id || data.waba_id,
-        whatsapp_phone_number_id: data.whatsapp_phone_number_id || data.phone_number_id,
+        id_clinica: data.id_restaurante,
+        id_restaurante: data.id_restaurante,
+        nombre: data.nombre,
+        nombre_clinica: data.nombre,
+        telefono: data.whatsapp_display_phone_number || data.telefono || "",
+        whatsapp_waba_id: data.whatsapp_waba_id,
+        whatsapp_phone_number_id: data.whatsapp_phone_number_id || cleanId,
         whatsapp_display_phone_number: data.whatsapp_display_phone_number || data.telefono,
-        whatsapp_verified_name: data.whatsapp_verified_name,
+        whatsapp_verified_name: data.whatsapp_verified_name || data.nombre,
         whatsapp_connection_status: data.whatsapp_connection_status || "connected",
-        whatsapp_provisioning_status: data.whatsapp_provisioning_status || "not_started",
-        whatsapp_provisioning_error: data.whatsapp_provisioning_error,
-        whatsapp_provisioned_at: data.whatsapp_provisioned_at,
+        whatsapp_provisioning_status: "ready",
         timezone: data.timezone || "Europe/Madrid",
         automation_enabled: data.automation_enabled !== false,
-        human_takeover_enabled: data.human_takeover_enabled !== false,
-        horario_atencion: data.horario_atencion,
-        horas_recordatorio: data.horas_recordatorio || 24,
+        human_takeover_enabled: true,
+        horas_recordatorio: 3,
       };
     }
   } catch (err) {
-    console.error("[MetaWhatsAppService] Error buscando cliente por Phone Number ID:", err);
+    console.error("[MetaWhatsAppService] Error buscando restaurante por Phone Number ID:", err);
   }
 
   return null;

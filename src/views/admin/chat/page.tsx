@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { arePhonesEqual, formatPhoneDisplay } from '@/lib/chat-store';
 import TemplateModal, { TemplateType } from './components/TemplateModal';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { authFetch } from '@/lib/auth-fetch';
 
 interface ChatMessage {
   id: string;
@@ -68,7 +69,7 @@ export default function ChatPage() {
   const fetchConversations = async (silent = false) => {
     if (!silent && isInitialLoad.current) setLoadingConvs(true);
     try {
-      const res = await fetch('/api/chat/conversations');
+      const res = await authFetch('/api/chat/conversations');
       const data = await res.json();
       if (data.success && Array.isArray(data.conversations) && data.conversations.length > 0) {
         setConversations(data.conversations);
@@ -89,7 +90,7 @@ export default function ChatPage() {
     if (!phone) return;
     if (!silent) setLoadingMessages(true);
     try {
-      const res = await fetch(`/api/chat/messages?phone=${encodeURIComponent(phone)}`);
+      const res = await authFetch(`/api/chat/messages?phone=${encodeURIComponent(phone)}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.messages)) {
         // En polling silencioso, no pisar si viene vacío y ya teníamos mensajes
@@ -169,7 +170,7 @@ export default function ChatPage() {
     if (!textToSend) setInputText('');
 
     try {
-      const res = await fetch('/api/chat/send', {
+      const res = await authFetch('/api/chat/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -208,7 +209,7 @@ export default function ChatPage() {
     const newActive = !currentConv.human_takeover;
 
     try {
-      const res = await fetch('/api/chat/takeover', {
+      const res = await authFetch('/api/chat/takeover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -244,13 +245,13 @@ export default function ChatPage() {
     if (!selectedPhone || sendingFlow) return false;
     setSendingFlow(true);
     try {
-      const res = await fetch('/api/chat/send-flow', {
+      const res = await authFetch('/api/chat/send-flow', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: selectedPhone,
           type,
-          clinicId: currentUser?.id_clinica || 1,
+          restaurantId: currentUser?.id_restaurante || 1,
           customDetails,
         }),
       });
@@ -354,23 +355,23 @@ export default function ChatPage() {
   const cannedResponses = [
     {
       title: '📍 Ubicación & Parking',
-      text: '📍 Estamos ubicados en la clínica central. Dispones de parking público a 50 metros. ¿Necesitas indicaciones sobre cómo llegar?',
+      text: '📍 Estamos ubicados en el centro de Madrid (Gran Vía). Dispones de parking público a 50 metros. ¿Necesitas indicaciones sobre cómo llegar?',
     },
     {
-      title: '⏰ Horario Consulta',
-      text: '⏰ Nuestro horario de atención es de Lunes a Viernes de 09:00 a 14:00 y de 16:00 a 20:30. ¿En qué podemos ayudarte?',
+      title: '⏰ Horarios de Cocina',
+      text: '⏰ Nuestro horario de servicio es de Almuerzos de 13:30 a 17:00 y Cenas de 20:30 a 00:30. ¿En qué podemos ayudarte?',
     },
     {
-      title: '📅 Confirmar Asistencia',
-      text: '¡Hola! Te escribimos de la clínica para confirmar tu asistencia a la cita programada. ¿Nos confirmas que vendrás?',
+      title: '🍽️ Confirmar Reserva',
+      text: '¡Hola! Te escribimos del restaurante para confirmar tu mesa reservada. ¿Nos confirmas que todo sigue en pie para recibiros?',
     },
     {
-      title: '👋 Saludo Inicial',
-      text: '¡Hola! Gracias por escribirnos a la clínica. ¿Cómo podemos ayudarte hoy?',
+      title: '🍷 Carta y Alérgenos',
+      text: '¡Hola! Disponemos de opciones celíacas, veganas y adaptadas. ¿Algún comensal de tu grupo tiene alguna intolerancia alimentaria?',
     },
     {
-      title: '🔄 Modificar Horario',
-      text: 'Claro que sí, indícanos qué día y franja horaria te vendría mejor y buscamos el hueco más próximo.',
+      title: '🔄 Modificar Reserva',
+      text: '¡Por supuesto! Indícanos el nuevo número de comensales o el horario preferido y ajustamos tu mesa de inmediato.',
     },
   ];
 
@@ -385,98 +386,91 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="h-[calc(100dvh-4.25rem-4.75rem)] lg:h-[calc(100dvh-4.25rem-1.5rem)] -m-3 sm:-m-4 lg:-m-6 flex flex-col bg-slate-50 overflow-hidden relative border-t border-slate-200 lg:border-t-0">
+    <div className="h-[calc(100dvh-4.25rem-4.75rem)] lg:h-[calc(100dvh-4.25rem-1.5rem)] -m-3 sm:-m-4 lg:-m-6 flex flex-col bg-[#FBFBFA] overflow-hidden relative border-t border-[#E5E7EB] lg:border-t-0">
       {/* Main Container */}
       <div className="flex-1 flex overflow-hidden w-full h-full">
         {/* ========================================================= */}
         {/* COLUMNA 1: LISTA DE CONVERSACIONES */}
-        {/* Móvil: Visible sólo cuando mobileView === 'list' */}
-        {/* Desktop: Ancho fijo con scroll independiente */}
         {/* ========================================================= */}
         <div
           className={`${
             mobileView === 'list' ? 'flex' : 'hidden'
-          } md:flex flex-col w-full md:w-80 lg:w-96 bg-white border-r border-slate-200 flex-shrink-0 h-full`}
+          } md:flex flex-col w-full md:w-80 lg:w-96 bg-white border-r border-[#E5E7EB] flex-shrink-0 h-full`}
         >
           {/* Header de la Bandeja */}
-          <div className="p-3 md:p-4 border-b border-slate-100 space-y-2.5 bg-white flex-shrink-0">
+          <div className="p-3 md:p-4 border-b border-[#E5E7EB] space-y-2.5 bg-white flex-shrink-0">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs">
-                  <i className="ri-whatsapp-fill text-lg md:text-xl"></i>
-                </div>
-                <div>
-                  <h1 className="text-sm md:text-base font-bold text-slate-900 leading-tight">
-                    Chat WhatsApp
-                  </h1>
-                  <span className="text-[10px] md:text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Recepción en Vivo
-                  </span>
-                </div>
+              <div>
+                <h1 className="text-base font-semibold text-[#18181B] tracking-tight">
+                  WhatsApp
+                </h1>
+                <p className="text-xs text-[#71717A] flex items-center gap-1.5 mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Conexión directa activa
+                </p>
               </div>
               <button
                 onClick={() => fetchConversations()}
-                className="p-1.5 md:p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                className="p-1.5 rounded-lg text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F5F7] transition-colors border border-transparent hover:border-[#E5E7EB]"
                 title="Actualizar chats"
               >
-                <i className={`ri-refresh-line text-base md:text-lg ${loadingConvs ? 'animate-spin' : ''}`}></i>
+                <i className={`ri-refresh-line text-base ${loadingConvs ? 'animate-spin' : ''}`}></i>
               </button>
             </div>
 
             {/* Buscador */}
             <div className="relative">
-              <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A] text-xs"></i>
               <input
                 type="text"
-                placeholder="Buscar paciente o teléfono..."
+                placeholder="Buscar por comensal o teléfono..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 md:py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400"
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FBFBFA] border border-[#E5E7EB] rounded-lg text-[#18181B] focus:bg-white focus:outline-none focus:border-[#183B6B] transition-all placeholder:text-[#A1A1AA]"
               />
             </div>
 
-            {/* Píldoras de Filtro */}
+            {/* Filtros */}
             <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
               <button
                 onClick={() => setFilterType('all')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                   filterType === 'all'
-                    ? 'bg-slate-900 text-white shadow-2xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#183B6B] text-white'
+                    : 'bg-[#F4F5F7] text-[#52525B] hover:bg-[#E5E7EB]'
                 }`}
               >
                 Todos ({conversations.length})
               </button>
               <button
                 onClick={() => setFilterType('human')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                   filterType === 'human'
-                    ? 'bg-amber-600 text-white shadow-2xs'
-                    : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                    ? 'bg-[#183B6B] text-white'
+                    : 'bg-[#F4F5F7] text-[#52525B] hover:bg-[#E5E7EB]'
                 }`}
               >
-                👤 Humano ({conversations.filter((c) => c.human_takeover).length})
+                Atención manual ({conversations.filter((c) => c.human_takeover).length})
               </button>
               <button
                 onClick={() => setFilterType('bot')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                   filterType === 'bot'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    ? 'bg-[#183B6B] text-white'
+                    : 'bg-[#F4F5F7] text-[#52525B] hover:bg-[#E5E7EB]'
                 }`}
               >
-                🤖 Bot ({conversations.filter((c) => !c.human_takeover).length})
+                Bot ({conversations.filter((c) => !c.human_takeover).length})
               </button>
             </div>
           </div>
 
           {/* Lista scrolleable de chats */}
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#F4F5F7]">
             {loadingConvs && conversations.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 space-y-2">
-                <i className="ri-loader-4-line text-2xl animate-spin inline-block text-emerald-500"></i>
-                <p className="text-xs">Cargando pacientes de la clínica...</p>
+              <div className="p-8 text-center text-[#71717A] space-y-2">
+                <i className="ri-loader-4-line text-xl animate-spin inline-block text-[#183B6B]"></i>
+                <p className="text-xs">Cargando conversaciones...</p>
               </div>
             ) : filteredConversations.length === 0 ? (
               <div className="p-8 text-center text-slate-400 space-y-2">
@@ -490,62 +484,53 @@ export default function ChatPage() {
                   <button
                     key={conv.phone}
                     onClick={() => handleSelectConversation(conv.phone)}
-                    className={`w-full p-3 md:p-3.5 text-left flex items-start gap-3 transition-colors cursor-pointer ${
+                    className={`w-full p-3 text-left flex items-start gap-3 transition-colors cursor-pointer border-l-2 ${
                       isSelected
-                        ? 'bg-emerald-50/70 border-l-4 border-emerald-500'
-                        : 'hover:bg-slate-50'
+                        ? 'bg-[#F4F5F7] border-[#183B6B]'
+                        : 'border-transparent hover:bg-[#FBFBFA]'
                     }`}
                   >
                     {/* Avatar */}
                     <div className="relative flex-shrink-0 mt-0.5">
-                      <div className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-gradient-to-tr from-slate-200 to-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 text-xs md:text-sm shadow-xs">
+                      <div className="w-9 h-9 rounded-full bg-[#E5E7EB] text-[#18181B] font-semibold text-xs flex items-center justify-center">
                         {conv.patient_name.slice(0, 2).toUpperCase()}
                       </div>
-                      {conv.human_takeover ? (
-                        <span
-                          className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 md:w-4 md:h-4 rounded-full bg-amber-500 text-white flex items-center justify-center text-[9px] border-2 border-white shadow-xs"
-                          title="Control Humano Activo"
-                        >
-                          <i className="ri-user-fill"></i>
-                        </span>
-                      ) : (
-                        <span
-                          className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 md:w-4 md:h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] border-2 border-white shadow-xs"
-                          title="Bot IA respondiendo"
-                        >
-                          <i className="ri-robot-fill"></i>
-                        </span>
-                      )}
+                      <span
+                        className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                          conv.human_takeover ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                        title={conv.human_takeover ? 'Atención manual' : 'Bot activo'}
+                      />
                     </div>
 
                     {/* Contenido */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <span className="text-xs font-semibold text-[#18181B] truncate">
                           {conv.patient_name}
                         </span>
-                        <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                        <span className="text-[11px] text-[#A1A1AA] whitespace-nowrap">
                           {formatMessageTime(conv.last_message_at)}
                         </span>
                       </div>
 
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5 flex items-center gap-1">
+                      <p className="text-xs text-[#52525B] truncate mt-0.5 flex items-center gap-1">
                         {conv.last_sender === 'bot' && (
-                          <span className="text-emerald-700 font-semibold">[Bot]</span>
+                          <span className="text-[#183B6B] font-medium">[Bot]</span>
                         )}
                         {conv.last_sender === 'human_agent' && (
-                          <span className="text-amber-700 font-semibold">[Tú]</span>
+                          <span className="text-amber-700 font-medium">[Equipo]</span>
                         )}
                         <span>{conv.last_message}</span>
                       </p>
 
                       <div className="mt-1 flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-[11px] text-[#71717A] font-mono">
                           {formatPhoneDisplay(conv.phone)}
                         </span>
                         {conv.next_appointment && (
-                          <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-md font-semibold truncate border border-emerald-200/50">
-                            📅 {conv.next_appointment.fecha}
+                          <span className="text-[10px] text-[#183B6B] bg-[#EEF2F9] px-1.5 py-0.2 rounded font-medium truncate">
+                            {conv.next_appointment.fecha}
                           </span>
                         )}
                       </div>
@@ -559,61 +544,59 @@ export default function ChatPage() {
 
         {/* ========================================================= */}
         {/* COLUMNA 2: CHAT ACTIVO Y LÍNEA TEMPORAL */}
-        {/* Móvil: Visible cuando mobileView === 'chat' */}
-        {/* Desktop: Siempre visible en flex-1 */}
         {/* ========================================================= */}
         <div
           className={`${
             mobileView === 'chat' ? 'flex' : 'hidden'
-          } md:flex flex-1 flex-col bg-[#F0F2F5] min-w-0 h-full overflow-hidden`}
+          } md:flex flex-1 flex-col bg-[#FBFBFA] min-w-0 h-full overflow-hidden`}
         >
           {currentConv ? (
             <>
               {/* Header de la conversación activa */}
-              <div className="px-3 md:px-5 py-2.5 md:py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shadow-xs z-10 flex-shrink-0">
-                <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
+              <div className="px-4 py-3 bg-white border-b border-[#E5E7EB] flex items-center justify-between gap-2 z-10 flex-shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
                   {/* Botón Volver exclusivo para móvil */}
                   <button
                     onClick={() => setMobileView('list')}
-                    className="md:hidden p-1.5 -ml-1 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-                    title="Volver a la lista de pacientes"
+                    className="md:hidden p-1.5 -ml-1 text-[#71717A] hover:text-[#18181B] rounded-lg hover:bg-[#F4F5F7] flex items-center justify-center cursor-pointer"
+                    title="Volver a la lista"
                   >
-                    <i className="ri-arrow-left-line text-xl text-slate-700"></i>
+                    <i className="ri-arrow-left-line text-lg text-[#18181B]"></i>
                   </button>
 
-                  <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-gradient-to-tr from-slate-200 to-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 text-xs md:text-sm flex-shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-[#E5E7EB] text-[#18181B] font-semibold text-xs flex items-center justify-center flex-shrink-0">
                     {currentConv.patient_name.slice(0, 2).toUpperCase()}
                   </div>
 
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h2 className="text-xs md:text-sm font-bold text-slate-900 truncate">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-semibold text-[#18181B] truncate">
                         {currentConv.patient_name}
                       </h2>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                          currentConv.human_takeover
+                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                            : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        }`}
+                      >
+                        {currentConv.human_takeover ? 'Atención manual' : 'Bot activo'}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] md:text-[11px] text-slate-500 font-mono">
-                      <span>{formatPhoneDisplay(currentConv.phone)}</span>
-                      {currentConv.human_takeover ? (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md text-[9px] font-bold bg-amber-100 text-amber-800">
-                          Humano
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md text-[9px] font-bold bg-emerald-100 text-emerald-800">
-                          Bot Activo
-                        </span>
-                      )}
-                    </div>
+                    <p className="text-xs text-[#71717A] font-mono">
+                      {formatPhoneDisplay(currentConv.phone)}
+                    </p>
                   </div>
                 </div>
 
                 {/* Acciones de la cabecera */}
-                <div className="flex items-center gap-1 md:gap-2 flex-shrink-0">
+                <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button
                     onClick={handleToggleTakeover}
-                    className={`px-2 md:px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer border ${
                       currentConv.human_takeover
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                        : 'bg-amber-500 hover:bg-amber-600 text-white'
+                        ? 'bg-white border-[#E5E7EB] text-[#18181B] hover:bg-[#F4F5F7]'
+                        : 'bg-[#183B6B] border-transparent text-white hover:bg-[#122D52]'
                     }`}
                     title={
                       currentConv.human_takeover
@@ -624,30 +607,30 @@ export default function ChatPage() {
                     {currentConv.human_takeover ? (
                       <>
                         <i className="ri-play-fill text-xs"></i>
-                        <span className="hidden sm:inline">Reactivar Bot</span>
+                        <span className="hidden sm:inline">Reactivar bot</span>
                       </>
                     ) : (
                       <>
                         <i className="ri-pause-fill text-xs"></i>
-                        <span className="hidden sm:inline">Pausar Bot</span>
+                        <span className="hidden sm:inline">Pausar bot</span>
                       </>
                     )}
                   </button>
 
                   <a
                     href={`tel:${currentConv.phone}`}
-                    className="p-1.5 md:p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors flex items-center justify-center cursor-pointer"
-                    title="Llamar al paciente"
+                    className="p-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#52525B] hover:text-[#18181B] hover:bg-[#F4F5F7] transition-colors flex items-center justify-center cursor-pointer"
+                    title="Llamar por teléfono"
                   >
-                    <i className="ri-phone-line text-sm md:text-base text-slate-600"></i>
+                    <i className="ri-phone-line text-sm"></i>
                   </a>
 
                   <button
                     onClick={() => setShowPatientDrawer(true)}
-                    className="p-1.5 md:p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors flex items-center justify-center cursor-pointer"
-                    title="Ver ficha del paciente"
+                    className="p-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#52525B] hover:text-[#18181B] hover:bg-[#F4F5F7] transition-colors flex items-center justify-center cursor-pointer"
+                    title="Ver ficha del comensal"
                   >
-                    <i className="ri-information-line text-sm md:text-base text-slate-600"></i>
+                    <i className="ri-user-3-line text-sm"></i>
                   </button>
                 </div>
               </div>
@@ -681,33 +664,26 @@ export default function ChatPage() {
               )}
 
               {/* Mensajes Timeline */}
-              <div
-                className="flex-1 overflow-y-auto p-3 md:p-5 space-y-2.5 md:space-y-3"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 0)',
-                  backgroundSize: '24px 24px',
-                }}
-              >
+              <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-3 bg-[#FBFBFA]">
                 <div className="flex justify-center my-1">
-                  <span className="text-[10px] md:text-[11px] font-medium text-slate-500 bg-white/80 backdrop-blur-xs px-2.5 py-0.5 rounded-full border border-slate-200/60 shadow-2xs">
-                    🔒 Mensajería cifrada oficial vía WhatsApp Cloud API
+                  <span className="text-[11px] font-medium text-[#71717A] bg-white px-3 py-1 rounded-md border border-[#E5E7EB]">
+                    Canal oficial cifrado de WhatsApp
                   </span>
                 </div>
 
                 {loadingMessages && messages.length === 0 ? (
-                  <div className="text-center py-10 text-slate-400 space-y-2">
-                    <i className="ri-loader-4-line text-2xl animate-spin inline-block text-emerald-500"></i>
-                    <p className="text-xs">Cargando mensajes del paciente...</p>
+                  <div className="text-center py-12 text-[#71717A] space-y-2">
+                    <i className="ri-loader-4-line text-xl animate-spin inline-block text-[#183B6B]"></i>
+                    <p className="text-xs">Cargando conversación...</p>
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="text-center py-10 text-slate-400 space-y-2 bg-white/70 backdrop-blur-xs rounded-2xl max-w-sm mx-auto p-5 border border-slate-200/50">
-                    <i className="ri-chat-smile-2-line text-3xl text-slate-300"></i>
-                    <p className="text-xs font-semibold text-slate-700">
+                  <div className="text-center py-12 text-[#71717A] space-y-2 bg-white rounded-xl max-w-sm mx-auto p-6 border border-[#E5E7EB]">
+                    <i className="ri-chat-1-line text-2xl text-[#A1A1AA]"></i>
+                    <p className="text-sm font-medium text-[#18181B]">
                       Conversación con {currentConv.patient_name}
                     </p>
-                    <p className="text-[11px] text-slate-400">
-                      Escribe abajo para comunicarte directamente por WhatsApp.
+                    <p className="text-xs text-[#71717A]">
+                      Escribe un mensaje o envía una plantilla para iniciar la comunicación.
                     </p>
                   </div>
                 ) : (
@@ -723,30 +699,30 @@ export default function ChatPage() {
                         }`}
                       >
                         <div
-                          className={`max-w-[90%] sm:max-w-[75%] rounded-2xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-xs text-xs md:text-sm leading-relaxed ${
+                          className={`max-w-[85%] sm:max-w-[70%] rounded-xl px-4 py-2.5 text-sm leading-relaxed ${
                             isFromPatient
-                              ? 'bg-white text-slate-900 rounded-tl-xs border border-slate-200/80'
+                              ? 'bg-white text-[#18181B] rounded-tl-xs border border-[#E5E7EB]'
                               : isHumanAgent
-                              ? 'bg-amber-500 text-white rounded-tr-xs font-medium'
-                              : 'bg-emerald-600 text-white rounded-tr-xs font-medium'
+                              ? 'bg-[#183B6B] text-white rounded-tr-xs'
+                              : 'bg-[#F4F5F7] text-[#18181B] rounded-tr-xs border border-[#E5E7EB]'
                           }`}
                         >
                           {/* Badge de Remitente */}
                           {!isFromPatient && (
-                            <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wider mb-1 opacity-90">
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider mb-1 opacity-80">
                               <div className="flex items-center gap-1">
                                 {isHumanAgent ? (
                                   <>
-                                    <i className="ri-user-star-fill"></i> Recepción (Tú)
+                                    <i className="ri-user-line"></i> Equipo de sala
                                   </>
                                 ) : (
                                   <>
-                                    <i className="ri-robot-fill"></i> ClinicNova Bot
+                                    <i className="ri-robot-line"></i> Asistente virtual
                                   </>
                                 )}
                               </div>
                               {msg.metadata?.templateName && (
-                                <span className="bg-white/20 px-1.5 py-0.5 rounded text-[8px] font-mono tracking-normal">
+                                <span className="font-mono text-[9px] opacity-75">
                                   {msg.metadata.templateName}
                                 </span>
                               )}
@@ -756,8 +732,12 @@ export default function ChatPage() {
                           {renderMessageContent(msg.text, isFromPatient)}
 
                           <div
-                            className={`flex items-center justify-end gap-1 text-[9px] md:text-[10px] mt-1.5 ${
-                              isFromPatient ? 'text-slate-400' : 'text-white/80'
+                            className={`flex items-center justify-end gap-1 text-[11px] mt-1.5 ${
+                              isFromPatient
+                                ? 'text-[#A1A1AA]'
+                                : isHumanAgent
+                                ? 'text-white/70'
+                                : 'text-[#71717A]'
                             }`}
                           >
                             <span>{formatMessageTime(msg.created_at)}</span>
@@ -773,124 +753,76 @@ export default function ChatPage() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Barra de Plantillas y Flows de Meta WhatsApp */}
-              <div className="px-2.5 md:px-4 py-1.5 md:py-2 bg-white/95 border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-shrink-0">
-                {/* Botón principal: Catálogo completo */}
+              {/* Barra de Plantillas Oficiales */}
+              <div className="px-4 py-2 bg-white border-t border-[#E5E7EB] flex items-center gap-2 overflow-x-auto scrollbar-none flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => openTemplateModal('reminder_24h')}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-800 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 flex-shrink-0"
-                  title="Abrir catálogo completo de plantillas y flows homologados por Meta"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#183B6B] hover:bg-[#122D52] text-white whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 flex-shrink-0"
+                  title="Abrir catálogo completo de plantillas oficiales"
                 >
-                  <i className="ri-flashlight-fill text-amber-400 text-xs"></i>
-                  <span>⚡ Plantillas & Flows (8)</span>
+                  <i className="ri-mail-send-line text-xs"></i>
+                  <span>Plantillas oficiales</span>
                 </button>
 
-                <div className="h-4 w-px bg-slate-200 mx-0.5 flex-shrink-0"></div>
+                <div className="h-4 w-px bg-[#E5E7EB] mx-0.5 flex-shrink-0"></div>
 
-                {/* 1. Recordatorio 24h con Botones */}
+                {/* Acciones rápidas con estilo sobrio */}
                 <button
                   type="button"
                   onClick={() => openTemplateModal('reminder_24h')}
                   disabled={sendingFlow}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1 flex-shrink-0"
-                  title="Enviar plantilla oficial recordatorio 24h con botones de confirmación y cambio"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium bg-[#F4F5F7] hover:bg-[#E5E7EB] text-[#374151] border border-[#E5E7EB] whitespace-nowrap transition-all flex items-center gap-1 flex-shrink-0"
                 >
-                  <i className="ri-alarm-warning-fill text-xs text-amber-100"></i>
-                  <span>⏰ Recordatorio 24h</span>
+                  <span>Reconfirmación 3h</span>
                 </button>
 
-                {/* 2. Flow Coger Cita */}
-                <button
-                  type="button"
-                  onClick={() => openTemplateModal('booking')}
-                  disabled={sendingFlow}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1 flex-shrink-0"
-                  title="Enviar formulario oficial de reserva interactiva de cita"
-                >
-                  <i className="ri-calendar-check-fill text-xs text-emerald-200"></i>
-                  <span>🚀 Flow Cita</span>
-                </button>
-
-                {/* 3. Confirmación de Cita */}
                 <button
                   type="button"
                   onClick={() => openTemplateModal('confirmation')}
                   disabled={sendingFlow}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1 flex-shrink-0"
-                  title="Enviar confirmación oficial de cita con fecha y hora"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium bg-[#F4F5F7] hover:bg-[#E5E7EB] text-[#374151] border border-[#E5E7EB] whitespace-nowrap transition-all flex items-center gap-1 flex-shrink-0"
                 >
-                  <i className="ri-checkbox-circle-fill text-xs text-teal-200"></i>
-                  <span>✅ Confirmación</span>
+                  <span>Confirmación mesa</span>
                 </button>
 
-                {/* 4. Cancelación con Reagendado Flow */}
                 <button
                   type="button"
                   onClick={() => openTemplateModal('cancellation')}
                   disabled={sendingFlow}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1 flex-shrink-0"
-                  title="Enviar notificación de cancelación oficial con botón directo para reagendar cita"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium bg-[#F4F5F7] hover:bg-[#E5E7EB] text-[#374151] border border-[#E5E7EB] whitespace-nowrap transition-all flex items-center gap-1 flex-shrink-0"
                 >
-                  <i className="ri-close-circle-fill text-xs text-rose-200"></i>
-                  <span>❌ Cancelar</span>
+                  <span>Cancelar</span>
                 </button>
 
-                {/* 5. Modificar Cita */}
-                <button
-                  type="button"
-                  onClick={() => openTemplateModal('modification')}
-                  disabled={sendingFlow}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1 flex-shrink-0"
-                  title="Enviar notificación de cambio de cita con botón interactivo de gestión"
-                >
-                  <i className="ri-repeat-line text-xs text-sky-200"></i>
-                  <span>🔄 Modificar</span>
-                </button>
-
-                {/* 6. Hueco Disponible / Adelanto */}
                 <button
                   type="button"
                   onClick={() => openTemplateModal('slot_recovery')}
                   disabled={sendingFlow}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1 flex-shrink-0"
-                  title="Ofrecer adelanto de cita prioritario a paciente por hueco liberado"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium bg-[#F4F5F7] hover:bg-[#E5E7EB] text-[#374151] border border-[#E5E7EB] whitespace-nowrap transition-all flex items-center gap-1 flex-shrink-0"
                 >
-                  <i className="ri-flashlight-line text-xs text-purple-200"></i>
-                  <span>⚡ Adelanto Hueco</span>
+                  <span>Mesa liberada</span>
                 </button>
 
-                {/* 7. Reseña Google */}
-                <button
-                  type="button"
-                  onClick={() => openTemplateModal('review')}
-                  disabled={sendingFlow}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1 flex-shrink-0"
-                  title="Pedir reseña de Google Maps post-visita"
-                >
-                  <i className="ri-star-fill text-xs text-amber-200"></i>
-                  <span>⭐ Reseña</span>
-                </button>
+                <div className="h-4 w-px bg-[#E5E7EB] mx-1 flex-shrink-0 hidden sm:block"></div>
 
-                <div className="h-4 w-px bg-slate-200 mx-1 flex-shrink-0 hidden sm:block"></div>
-
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex-shrink-0 hidden sm:inline">
-                  <i className="ri-chat-quote-line text-slate-400 mr-1"></i>Textos:
+                <span className="text-xs text-[#71717A] flex-shrink-0 hidden sm:inline">
+                  Respuestas rápidas:
                 </span>
                 {cannedResponses.map((item, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setInputText(item.text)}
-                    className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 border border-slate-200 text-slate-700 whitespace-nowrap transition-all cursor-pointer shadow-2xs flex-shrink-0"
+                    className="px-2 py-1 rounded-md text-xs text-[#52525B] bg-white hover:bg-[#F4F5F7] border border-[#E5E7EB] whitespace-nowrap transition-all flex-shrink-0"
                   >
                     {item.title}
                   </button>
                 ))}
               </div>
 
-              {/* Message Composer (Optimizada para pantalla móvil) */}
-              <div className="p-2 md:p-3 bg-white border-t border-slate-200 flex-shrink-0">
+              {/* Message Composer */}
+              <div className="p-3 bg-white border-t border-[#E5E7EB] flex-shrink-0">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -898,39 +830,42 @@ export default function ChatPage() {
                   }}
                   className="flex items-center gap-2"
                 >
-                  <div className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-1.5 focus-within:bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all flex items-center">
+                  <div className="flex-1 bg-[#FBFBFA] border border-[#E5E7EB] rounded-lg px-3 py-1.5 focus-within:bg-white focus-within:border-[#183B6B] transition-all flex items-center">
                     <input
                       type="text"
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
-                      placeholder={`Escribe a ${currentConv.patient_name}...`}
-                      className="w-full bg-transparent text-xs md:text-sm text-slate-900 focus:outline-none placeholder:text-slate-400 py-1"
+                      placeholder={`Escribir a ${currentConv.patient_name}...`}
+                      className="w-full bg-transparent text-sm text-[#18181B] focus:outline-none placeholder:text-[#A1A1AA] py-1"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={!inputText.trim() || sending}
-                    className="h-10 w-10 md:h-11 md:w-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white flex items-center justify-center transition-all shadow-md flex-shrink-0 cursor-pointer"
-                    title="Enviar mensaje de WhatsApp"
+                    className="h-9 px-4 rounded-lg bg-[#183B6B] hover:bg-[#122D52] disabled:opacity-40 text-white text-xs font-medium flex items-center gap-1.5 transition-all flex-shrink-0 cursor-pointer"
+                    title="Enviar mensaje"
                   >
                     {sending ? (
-                      <i className="ri-loader-4-line text-base animate-spin"></i>
+                      <i className="ri-loader-4-line text-sm animate-spin"></i>
                     ) : (
-                      <i className="ri-send-plane-2-fill text-base"></i>
+                      <>
+                        <span>Enviar</span>
+                        <i className="ri-send-plane-2-line text-xs"></i>
+                      </>
                     )}
                   </button>
                 </form>
               </div>
             </>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-3">
-              <div className="w-16 h-16 rounded-full bg-white shadow-xs border border-slate-200 flex items-center justify-center text-emerald-600 text-3xl">
-                <i className="ri-whatsapp-line"></i>
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#71717A] space-y-3">
+              <div className="w-12 h-12 rounded-full bg-white border border-[#E5E7EB] flex items-center justify-center text-[#183B6B] text-xl">
+                <i className="ri-chat-3-line"></i>
               </div>
-              <h3 className="text-base font-bold text-slate-800">Bandeja de Entrada WhatsApp</h3>
-              <p className="text-xs text-slate-400 max-w-sm">
-                Selecciona una conversación del listado para ver el historial y responder en directo.
+              <h3 className="text-base font-semibold text-[#18181B]">Bandeja de WhatsApp</h3>
+              <p className="text-xs text-[#71717A] max-w-sm">
+                Selecciona una conversación del listado lateral para ver el historial y responder directamente al comensal.
               </p>
             </div>
           )}
@@ -950,27 +885,27 @@ export default function ChatPage() {
 
             {/* Panel lateral */}
             <div className="relative w-full max-w-sm bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-200">
-              <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                  <i className="ri-user-heart-line text-emerald-600 text-base"></i>
-                  Ficha del Paciente
+              <div className="p-4 border-b border-[#E5E7EB] flex items-center justify-between bg-white flex-shrink-0">
+                <span className="text-xs font-semibold text-[#18181B] uppercase tracking-wider flex items-center gap-2">
+                  <i className="ri-user-3-line text-[#183B6B]"></i>
+                  Ficha del comensal
                 </span>
                 <button
                   onClick={() => setShowPatientDrawer(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                  className="p-1 rounded-md text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F5F7]"
                 >
-                  <i className="ri-close-line text-xl"></i>
+                  <i className="ri-close-line text-lg"></i>
                 </button>
               </div>
 
               <div className="p-5 space-y-5 overflow-y-auto flex-1">
                 {/* Perfil */}
                 <div className="text-center space-y-2">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-bold text-xl flex items-center justify-center mx-auto shadow-md">
+                  <div className="w-14 h-14 rounded-full bg-[#E5E7EB] text-[#18181B] font-semibold text-lg flex items-center justify-center mx-auto">
                     {currentConv.patient_name.slice(0, 2).toUpperCase()}
                   </div>
-                  <h3 className="text-base font-bold text-slate-900">{currentConv.patient_name}</h3>
-                  <p className="text-xs text-slate-500 font-mono">
+                  <h3 className="text-base font-semibold text-[#18181B]">{currentConv.patient_name}</h3>
+                  <p className="text-xs text-[#71717A] font-mono">
                     {formatPhoneDisplay(currentConv.phone)}
                   </p>
                 </div>
@@ -979,93 +914,91 @@ export default function ChatPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <a
                     href={`tel:${currentConv.phone}`}
-                    className="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F4F5F7] text-[#18181B] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <i className="ri-phone-line text-emerald-600 text-base"></i>
+                    <i className="ri-phone-line text-[#183B6B]"></i>
                     <span>Llamar</span>
                   </a>
                   <a
                     href={`https://wa.me/${currentConv.phone.replace(/\D/g, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F4F5F7] text-[#18181B] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <i className="ri-whatsapp-line text-emerald-600 text-base"></i>
-                    <span>WhatsApp Web</span>
+                    <i className="ri-whatsapp-line text-emerald-600"></i>
+                    <span>WhatsApp</span>
                   </a>
                 </div>
 
-                {/* Próxima Cita */}
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100/60 border border-slate-200 space-y-3">
+                {/* Reserva de Mesa Activa */}
+                <div className="p-4 rounded-xl bg-[#FBFBFA] border border-[#E5E7EB] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                      <i className="ri-calendar-check-line text-emerald-600"></i> Próxima Cita
+                    <span className="text-xs font-semibold text-[#52525B] uppercase tracking-wider flex items-center gap-1.5">
+                      <i className="ri-restaurant-line text-[#183B6B]"></i> Reserva en sala
                     </span>
                     {currentConv.next_appointment && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
                         {currentConv.next_appointment.estado}
                       </span>
                     )}
                   </div>
 
                   {currentConv.next_appointment ? (
-                    <div className="space-y-1.5 text-xs">
-                      <p className="font-bold text-slate-900">
+                    <div className="space-y-1.5 text-xs text-[#52525B]">
+                      <p className="font-semibold text-[#18181B]">
                         {currentConv.next_appointment.motivo}
                       </p>
-                      <p className="text-slate-600">
-                        📅 {currentConv.next_appointment.fecha} a las {currentConv.next_appointment.hora}h
+                      <p>
+                        Fecha: {currentConv.next_appointment.fecha} a las {currentConv.next_appointment.hora}h
                       </p>
-                      <p className="text-slate-500">
-                        👨‍⚕️ {currentConv.next_appointment.doctor}
+                      <p>
+                        Sala Principal · Restaurante Piloto
                       </p>
                       <div className="pt-2">
                         <button
                           onClick={() => {
                             setShowPatientDrawer(false);
-                            navigate(
-                              `/admin/citas?citaId=${currentConv.next_appointment?.id_cita}`
-                            );
+                            navigate('/admin/sala');
                           }}
-                          className="w-full py-2 px-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer flex items-center justify-center gap-1.5"
+                          className="w-full py-2 px-3 rounded-lg bg-white border border-[#E5E7EB] text-[#18181B] font-medium text-xs hover:bg-[#F4F5F7] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                         >
-                          <i className="ri-external-link-line"></i>
-                          <span>Abrir Cita en Agenda</span>
+                          <i className="ri-layout-grid-line text-[#183B6B]"></i>
+                          <span>Ver en plano de sala</span>
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="text-center py-3 text-slate-400 space-y-2">
-                      <p className="text-xs">Sin citas pendientes.</p>
+                    <div className="text-center py-3 text-[#71717A] space-y-2">
+                      <p className="text-xs">Sin reserva activa en este turno.</p>
                       <button
                         onClick={() => {
                           setShowPatientDrawer(false);
-                          navigate('/admin/citas');
+                          navigate('/admin/sala');
                         }}
-                        className="text-xs font-bold text-emerald-600 hover:text-emerald-700 underline"
+                        className="text-xs font-medium text-[#183B6B] hover:underline"
                       >
-                        + Agendar Cita en Agenda
+                        + Asignar mesa en plano
                       </button>
                     </div>
                   )}
                 </div>
 
                 {/* Control de Automatizaciones */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                    <i className="ri-shield-flash-line text-sky-600"></i> Automatizaciones de WhatsApp
+                <div className="p-4 rounded-xl bg-white border border-[#E5E7EB] space-y-2 text-xs">
+                  <span className="text-[11px] font-semibold text-[#71717A] uppercase tracking-wider flex items-center gap-1">
+                    <i className="ri-flashlight-line text-[#183B6B]"></i> Notificaciones activas
                   </span>
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>Recordatorio 48h con botones</span>
-                    <span className="text-emerald-600 font-bold">Activo</span>
+                  <div className="flex items-center justify-between text-[#52525B]">
+                    <span>Reconfirmación previa (3h)</span>
+                    <span className="text-emerald-700 font-medium">Activa</span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>Motor Anti-Huecos de Citas</span>
-                    <span className="text-emerald-600 font-bold">Activo</span>
+                  <div className="flex items-center justify-between text-[#52525B]">
+                    <span>Gestión de cancelaciones</span>
+                    <span className="text-emerald-700 font-medium">Activa</span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>Encuesta Google Reviews</span>
-                    <span className="text-emerald-600 font-bold">Activo</span>
+                  <div className="flex items-center justify-between text-[#52525B]">
+                    <span>Recordatorio de llegada</span>
+                    <span className="text-emerald-700 font-medium">Activa</span>
                   </div>
                 </div>
               </div>

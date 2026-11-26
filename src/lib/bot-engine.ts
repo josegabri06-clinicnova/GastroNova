@@ -7,6 +7,13 @@ import {
   getAppointmentById,
   confirmAttendance,
   getClinicByPhoneOrId,
+  getRestaurantByPhoneOrId,
+  confirmarReservaMesa,
+  liberarReservaMesa,
+  getUltimaReservaActiva,
+  getReservasByComensal,
+  crearReservaMesa,
+  getTurnosRestaurante,
   mapDoctorToWorkerId,
   mapWorkerIdToDoctorName,
   getWorkerNameById,
@@ -28,6 +35,9 @@ import {
   sendInteractiveButtons,
   sendInteractiveList,
   sendInteractiveFlowMessage,
+  sendOfficialReservaConfirmacionTemplate,
+  sendOfficialReconfirmacion3hTemplate,
+  sendOfficialCancelacionReservaTemplate,
   sendOfficialBookingTemplate,
   sendOfficialManageTemplate,
   sendOfficialConfirmation48hTemplate,
@@ -93,9 +103,217 @@ export async function processIncomingMessage({
   // Obtener o recuperar sesión del paciente
   const session = await getOrCreateSession(from, patientName);
 
-  // Obtener la clínica correspondiente dinámicamente por phone_number_id
+  // Obtener la configuración del restaurante dinámicamente por phone_number_id (o restaurante piloto ID 1)
+  const restaurant = await getRestaurantByPhoneOrId(phoneNumberId);
+  const targetPhoneId = phoneNumberId || restaurant.whatsapp_phone_number_id || "GASTRONOVA_PILOT";
   const clinic = await getClinicByPhoneOrId(phoneNumberId);
-  const targetPhoneId = phoneNumberId || clinic.phone_number_id;
+
+  // ==============================================================================
+  // 🍽️ GASTRONOVA - RECONFIRMACIÓN A 3H (ANTI NO-SHOW) Y LIBERACIÓN DE MESAS
+  // ==============================================================================
+
+  // A. Comensal confirma mesa (botón "Sí, confirmamos mesa" o respuesta afirmativa)
+  const isConfirmMesa =
+    normalizedButton === "btn_confirmo_mesa" ||
+    normalizedButton.startsWith("btn_confirmo_mesa_") ||
+    normalizedButton === "sí, confirmamos mesa" ||
+    normalizedButton === "si, confirmamos mesa" ||
+    normalizedButton.includes("confirmamos mesa") ||
+    normalizedText.includes("confirmamos mesa") ||
+    normalizedText.includes("confirmo la mesa") ||
+    normalizedText.includes("confirmo mesa") ||
+    normalizedText === "si confirmamos" ||
+    normalizedText === "sí confirmamos" ||
+    normalizedText === "confirmamos";
+
+  if (isConfirmMesa) {
+    let reservaId: number | undefined;
+    if (normalizedButton.startsWith("btn_confirmo_mesa_")) {
+      const parts = buttonId!.split("_");
+      reservaId = Number(parts[parts.length - 1]);
+    }
+
+    if (!reservaId || isNaN(reservaId)) {
+      const ultima = await getUltimaReservaActiva(from, restaurant.id_restaurante);
+      reservaId = ultima?.id_reserva;
+    }
+
+    if (reservaId) {
+      await confirmarReservaMesa(reservaId);
+    }
+
+    const comensal = patientName || "Comensal";
+    return sendTextMessage(
+      from,
+      `✅ *¡Mesa reconfirmada con éxito!*\n\n` +
+      `Muchísimas gracias por confirmarnos tu asistencia, *${comensal}*.\n` +
+      `Vuestra mesa en *${restaurant.nombre}* está *100% asegurada*.\n\n` +
+      `📍 *Dirección:* ${restaurant.direccion || "Madrid"}\n` +
+      `¡El equipo de sala ya lo tiene todo listo para recibiros! 🍽️🍷`,
+      targetPhoneId
+    );
+  }
+
+  // B. Comensal libera mesa (botón "Liberar mesa" o cancelación anticipada)
+  const isLiberoMesa =
+    normalizedButton === "btn_libero_mesa" ||
+    normalizedButton.startsWith("btn_libero_mesa_") ||
+    normalizedButton.includes("liberar mesa") ||
+    normalizedText.includes("liberar mesa") ||
+    normalizedText.includes("libero mesa") ||
+    normalizedText.includes("libero la mesa") ||
+    normalizedText.includes("cancelar mesa") ||
+    normalizedText.includes("cancelo la mesa") ||
+    normalizedText === "liberar mesa";
+
+  if (isLiberoMesa) {
+    let reservaId: number | undefined;
+    if (normalizedButton.startsWith("btn_libero_mesa_")) {
+      const parts = buttonId!.split("_");
+      reservaId = Number(parts[parts.length - 1]);
+    }
+
+    if (!reservaId || isNaN(reservaId)) {
+      const ultima = await getUltimaReservaActiva(from, restaurant.id_restaurante);
+      reservaId = ultima?.id_reserva;
+    }
+
+    if (reservaId) {
+      await liberarReservaMesa(reservaId);
+    }
+
+    const comensal = patientName || "Comensal";
+    return sendTextMessage(
+      from,
+      `Mesa liberada correctamente. 👍\n\n` +
+      `Te agradecemos muchísimo que nos hayas avisado con antelación, *${comensal}*.\n` +
+      `Esto permite a nuestro equipo reasignar la mesa para el servicio de hoy.\n\n` +
+      `¡Esperamos recibiros muy pronto en *${restaurant.nombre}*! 🍷`,
+      targetPhoneId
+    );
+  }
+
+  // C. Consultar Carta Digital / Ubicación
+  if (
+    normalizedButton === "btn_ver_carta" ||
+    normalizedText === "ver carta" ||
+    normalizedText === "carta" ||
+    normalizedText === "menu" ||
+    normalizedText === "menú"
+  ) {
+    return sendTextMessage(
+      from,
+      `🍽️ *Carta y Menú de ${restaurant.nombre}*\n\n` +
+      `Puedes consultar nuestra propuesta gastronómica y carta de vinos aquí:\n` +
+      `🔗 ${restaurant.web || "https://gastronova.es"}\n\n` +
+      `📍 *Ubicación:* ${restaurant.direccion || "Calle Gran Vía, Madrid"}\n` +
+      `⏰ *Horarios:* Comidas 13:30 - 16:30 | Cenas 20:30 - 23:30\n\n` +
+      `Si deseas reservar mesa, responde con *"Reservar mesa"* o pulsa una opción.`,
+      targetPhoneId
+    );
+  }
+
+  // D. Consultar Mis Reservas
+  if (normalizedButton === "btn_mis_reservas" || normalizedText === "mis reservas") {
+    const reservas = await getReservasByComensal(from, restaurant.id_restaurante);
+    if (!reservas || reservas.length === 0) {
+      return sendTextMessage(
+        from,
+        `No encontramos ninguna reserva activa para este número en *${restaurant.nombre}*.\n\n` +
+        `Si deseas reservar una mesa, dinos para qué día y cuántas personas sois. 🍽️`,
+        targetPhoneId
+      );
+    }
+
+    let msg = `📋 *Tus Reservas en ${restaurant.nombre}:*\n\n`;
+    for (const r of reservas) {
+      const horaStr = r.hora ? r.hora.slice(0, 5) : "";
+      const estadoBadge = r.estado === "reconfirmada_3h" ? "✅ Reconfirmada" : "📌 Confirmada";
+      msg += `• *${r.fecha} a las ${horaStr}h* - ${r.numero_personas} comensales (${estadoBadge})\n`;
+    }
+    msg += `\nSi necesitas liberar alguna mesa, responde con *"Liberar mesa"*.`;
+    return sendTextMessage(from, msg, targetPhoneId);
+  }
+
+  // E. Intención de Reserva de Mesa
+  const isReservaPrompt =
+    normalizedButton === "btn_reservar_mesa" ||
+    normalizedText === "reservar mesa" ||
+    normalizedText === "reservar" ||
+    /^(quiero reservar|reservar mesa|mesa para \d+|reserva mesa|reserva)$/i.test(normalizedText);
+
+  if (isReservaPrompt) {
+    const buttons = [
+      { id: "pax_2", title: "2 personas" },
+      { id: "pax_4", title: "4 personas" },
+      { id: "pax_6", title: "6 personas" },
+    ];
+
+    return sendInteractiveButtons(
+      from,
+      `¡Con mucho gusto! 🍽️🍷\n\n¿Para cuántas personas deseas reservar mesa en *${restaurant.nombre}*?`,
+      buttons,
+      `${restaurant.nombre} · Reservas`,
+      undefined,
+      targetPhoneId
+    );
+  }
+
+  // F. Selección de comensales (pax_2, pax_4, pax_6, etc.)
+  if (normalizedButton.startsWith("pax_")) {
+    const num = normalizedButton.replace("pax_", "");
+    const personas = Number(num) || 2;
+    const todayStr = DateTime.now().setZone("Europe/Madrid").toISODate()!;
+
+    const buttons = [
+      { id: `turn_almuerzo_${personas}_${todayStr}`, title: "Comida (14:00h)" },
+      { id: `turn_cena_${personas}_${todayStr}`, title: "Cena (21:00h)" },
+    ];
+
+    return sendInteractiveButtons(
+      from,
+      `Perfecto, mesa para *${personas} personas*.\n\n¿Prefieres para el servicio de *Comida* o *Cena* de hoy?`,
+      buttons,
+      `Servicio en ${restaurant.nombre}`,
+      undefined,
+      targetPhoneId
+    );
+  }
+
+  // G. Selección de turno y confirmación final de reserva (turn_TIPO_PAX_FECHA)
+  if (normalizedButton.startsWith("turn_")) {
+    const parts = buttonId!.split("_");
+    const tipoTurno = parts[1] || "cena";
+    const personas = Number(parts[2]) || 2;
+    const fecha = parts[3] || DateTime.now().setZone("Europe/Madrid").toISODate()!;
+    const hora = tipoTurno === "almuerzo" ? "14:00:00" : "21:00:00";
+    const horaLabel = tipoTurno === "almuerzo" ? "14:00 h" : "21:00 h";
+
+    const nuevaReserva = await crearReservaMesa({
+      idRestaurante: restaurant.id_restaurante,
+      clienteNombre: patientName || "Comensal",
+      clienteTelefono: from,
+      fecha,
+      hora,
+      numeroPersonas: personas,
+      zonaPreferida: "Salón Principal",
+    });
+
+    if (nuevaReserva) {
+      await sendOfficialReservaConfirmacionTemplate({
+        to: from,
+        phoneNumberId: targetPhoneId,
+        comensalNombre: patientName || "Comensal",
+        restauranteNombre: restaurant.nombre,
+        fecha,
+        hora: horaLabel,
+        numeroPersonas: personas,
+        zonaNombre: "Salón Principal",
+      });
+
+      return { success: true, reserva: nuevaReserva };
+    }
+  }
 
   // 0. Si el usuario responde a una oferta del Motor Anti-Huecos (rec_yes_ / rec_no_ o botones de plantilla Meta)
   const isSlotAccept =

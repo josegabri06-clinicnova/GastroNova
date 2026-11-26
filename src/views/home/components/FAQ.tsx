@@ -2,34 +2,34 @@ import { useState } from 'react';
 
 const faqs = [
   {
-    question: '¿Cómo funciona la gestión automatizada por WhatsApp?',
+    question: '¿Cómo funciona la reserva automática por WhatsApp?',
     answer:
-      'ClinicNova se conecta oficialmente a la API de WhatsApp de Meta y comprende el lenguaje natural de los pacientes. Es capaz de agendar citas, consultar huecos libres, resolver dudas frecuentes de tratamientos, enviar recordatorios y gestionar cancelaciones o reprogramaciones al instante.',
+      'GastroNova se conecta con el número oficial de WhatsApp de tu restaurante. Cuando un cliente solicita mesa, el asistente comprende el número de comensales, fecha y turno preferido, comprueba la disponibilidad real en el libro de reservas y registra la mesa de inmediato.',
   },
   {
-    question: '¿Cuánto tiempo tarda la puesta en marcha?',
+    question: '¿En qué consiste la confirmación automática a 3 horas?',
     answer:
-      'En menos de 72 horas tu clínica queda totalmente configurada y operativa. Nuestro equipo parametriza tus doctores, duraciones de consulta, tratamientos y entrena a la IA con las normas específicas de tu clínica.',
+      'Exactamente 3 horas antes del inicio del turno de comida o cena, el sistema envía un mensaje con dos opciones: [Sí, confirmamos] y [Liberar mesa]. Si el comensal avisa que no podrá asistir, la mesa se libera al momento en el plano para poder asignarla a otro cliente.',
   },
   {
-    question: '¿Qué ocurre si un paciente cancela o anula su cita?',
+    question: '¿Cobráis comisiones por comensal sentado?',
     answer:
-      'El sistema actualiza de inmediato el calendario, libera el hueco y activa automáticamente el protocolo de rescate: ofrece la vacante a los pacientes de la lista de espera con mayor prioridad, garantizando que el sillón no quede desocupado.',
+      'No. En GastroNova no hay comisiones por cubierto ni peajes variables. Pagas una suscripción plana mensual fija y mantienes el 100% de la facturación que generen tus reservas.',
   },
   {
-    question: '¿Se sincroniza con el calendario de la clínica?',
+    question: '¿Se pueden configurar turnos estrictos en fin de semana?',
     answer:
-      'Sí, la sincronización es bidireccional y en tiempo real con Google Calendar y sistemas de gestión de clínica. Cualquier cita agendada, movida o anulada por el doctor se refleja instantáneamente en el asistente de WhatsApp y viceversa.',
+      'Sí. Puedes definir los turnos de servicio que necesites (por ejemplo, primer turno a las 20:30h y segundo a las 22:30h), así como aforos máximos independientes para el salón y la terraza.',
   },
   {
-    question: '¿Cumple con el RGPD y normativas sanitarias?',
+    question: '¿Funciona bien en tablets en la mesa de recepción?',
     answer:
-      'Totalmente. Utilizamos infraestructura oficial certificada de Meta Cloud API con cifrado de extremo a extremo y cumplimos con el estándar RGPD europeo para datos de salud y privacidad de pacientes.',
+      'Sí. La plataforma está adaptada para funcionar con fluidez tanto en ordenadores de oficina como en tablets táctiles de sala, permitiendo al equipo sentar comensales y consultar notas de comensal con un solo toque.',
   },
   {
-    question: '¿Existe algún tipo de permanencia obligatoria?',
+    question: '¿Puede el equipo de sala escribir personalmente al cliente?',
     answer:
-      'No. No hay permanencia ni compromisos forzados. Puedes cancelar tu suscripción en cualquier momento. Además, cuentas con 14 días de garantía de satisfacción desde la puesta en marcha.',
+      'Por supuesto. Desde la sección de WhatsApp de la plataforma puedes pausar el asistente virtual en cualquier momento para atender peticiones especiales o dudas directas del comensal.',
   },
 ];
 
@@ -41,50 +41,46 @@ export default function FAQ() {
   };
 
   return (
-    <section id="faq" className="py-28 md:py-36 bg-[#000000] text-white border-t border-white/[0.08]">
-      <div className="max-w-4xl mx-auto px-6">
+    <section id="faq" className="py-20 sm:py-28 bg-[#FBFBFA] border-t border-[#E5E7EB]">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center max-w-2xl mx-auto mb-20">
-          <span className="text-xs uppercase tracking-[0.2em] text-neutral-500 font-mono mb-4 block">
-            Preguntas Frecuentes
-          </span>
-          <h2 className="text-4xl sm:text-6xl font-semibold tracking-[-0.035em] text-white leading-[1.08] mb-6">
-            Claridad en cada detalle.
+        <div className="max-w-2xl mb-12">
+          <p className="text-xs font-semibold tracking-wider uppercase text-[#183B6B] mb-2">
+            Preguntas frecuentes
+          </p>
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-[#18181B] leading-tight">
+            Dudas habituales sobre el servicio.
           </h2>
-          <p className="text-lg text-neutral-400 font-normal leading-relaxed">
-            Todo lo que necesitas saber antes de implementar la automatización en tu consulta.
+          <p className="text-sm sm:text-base text-[#52525B] mt-4 leading-relaxed">
+            Respuestas a las preguntas más comunes sobre la implantación y el funcionamiento diario de GastroNova.
           </p>
         </div>
 
-        {/* Minimalist Accordion */}
-        <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+        {/* Minimalist Clean Accordion */}
+        <div className="divide-y divide-[#E5E7EB] border-y border-[#E5E7EB] bg-white rounded-xl shadow-xs px-6 sm:px-8">
           {faqs.map((faq, index) => {
             const isOpen = openIndex === index;
             return (
-              <div key={index} className="py-6">
+              <div key={index} className="py-5 sm:py-6">
                 <button
                   onClick={() => toggle(index)}
                   className="w-full flex items-center justify-between text-left group cursor-pointer focus:outline-none"
                   aria-expanded={isOpen}
                 >
                   <span
-                    className={`text-lg sm:text-xl font-normal transition-colors pr-6 ${
-                      isOpen ? 'text-white' : 'text-neutral-300 group-hover:text-white'
+                    className={`text-sm sm:text-base font-medium transition-colors pr-6 ${
+                      isOpen ? 'text-[#183B6B]' : 'text-[#18181B] group-hover:text-[#183B6B]'
                     }`}
                   >
                     {faq.question}
                   </span>
-                  <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs text-neutral-400 border border-white/10 transition-transform duration-200 flex-shrink-0 ${
-                      isOpen ? 'rotate-45 text-white border-white/30' : 'group-hover:border-white/20'
-                    }`}
-                  >
-                    +
+                  <span className="text-[#71717A] text-sm flex-shrink-0">
+                    <i className={isOpen ? 'ri-subtract-line' : 'ri-add-line'}></i>
                   </span>
                 </button>
 
                 {isOpen && (
-                  <div className="pt-4 pr-12 text-sm sm:text-base text-neutral-400 font-normal leading-relaxed">
+                  <div className="pt-3 pr-8 text-xs sm:text-sm text-[#52525B] leading-relaxed">
                     {faq.answer}
                   </div>
                 )}

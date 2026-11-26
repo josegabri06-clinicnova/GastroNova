@@ -26,6 +26,41 @@ function formatTemplateReadableText(templateName: string, components: any[] = []
   const params: string[] = bodyComp?.parameters?.map((p: any) => p.text || "") || [];
 
   switch (templateName) {
+    case "reserva_mesa_confirmacion":
+      return (
+        `¡Hola ${params[0] || "Comensal"}! 🍽️ Te confirmamos que tu mesa en *${params[1] || "el restaurante"}* está reservada con éxito:\n\n` +
+        `📅 Fecha: ${params[2] || ""}\n` +
+        `⏰ Hora: ${params[3] || ""}\n` +
+        `👥 Personas: ${params[4] || ""}\n` +
+        `📍 Zona: ${params[5] || "Salón Principal"}\n\n` +
+        `Si necesitas modificar o cancelar tu reserva, responde directamente a este WhatsApp. ¡Te esperamos!`
+      );
+    case "reconfirmacion_mesa_3h":
+      return (
+        `¡Hola ${params[0] || "Comensal"}! 🍽️ En 3 horas te esperamos en *${params[1] || "el restaurante"}* para tu reserva de *${params[2] || "varias"} personas* a las *${params[3] || ""}*.\n\n` +
+        `Por favor, selecciona una opción abajo para reconfirmar tu mesa:\n` +
+        `[Sí, confirmamos mesa] [Liberar mesa]`
+      );
+    case "modificacion_reserva_mesa":
+      return (
+        `¡Hola ${params[0] || "Comensal"}! 🔄 Tu reserva en *${params[1] || "el restaurante"}* ha sido modificada con éxito:\n\n` +
+        `📅 Nueva Fecha: ${params[2] || ""}\n` +
+        `⏰ Nueva Hora: ${params[3] || ""}\n` +
+        `👥 Personas: ${params[4] || ""}\n\n` +
+        `Tu mesa ha sido actualizada en nuestro sistema. ¡Muchas gracias!`
+      );
+    case "cancelacion_reserva_mesa":
+      return (
+        `¡Hola ${params[0] || "Comensal"}! ❌ Te confirmamos que tu reserva del ${params[1] || ""} a las ${params[2] || ""} en *${params[3] || "el restaurante"}* ha sido cancelada.\n\n` +
+        `Agradecemos que nos hayas avisado para liberar la mesa. ¡Esperamos recibirte pronto!`
+      );
+    case "bienvenida_carta_reservas":
+      return (
+        `¡Hola! 👋 Te damos la bienvenida a *${params[0] || "el restaurante"}* 🍽️🍷\n\n` +
+        `¿Quieres reservar mesa o ver nuestra carta? Pulsa una opción abajo 👇\n` +
+        `Horario de cocina: ${params[1] || ""}\n` +
+        `[Reservar mesa] [Ver Carta] [Mis Reservas]`
+      );
     case "confirmacion_cita":
       return (
         `¡Hola ${params[0] || "Paciente"}! 👋 Te confirmamos que tu cita en ${params[1] || "nuestra clínica"} ha sido agendada con éxito:\n\n` +
@@ -211,6 +246,293 @@ export function resolveTargetClinicId(clinic?: any, phoneNumberId?: string): num
   if (phoneIdStr.includes("1294530183750741")) return 93;
   return 1;
 }
+
+// ==============================================================================
+// 🍽️ FUNCIONES OFICIALES DE PLANTILLAS PARA RESTAURANTES (GASTRONOVA)
+// ==============================================================================
+
+/**
+ * Envía la plantilla oficial de Confirmación de Reserva de Mesa (reserva_mesa_confirmacion)
+ */
+export async function sendOfficialReservaConfirmacionTemplate({
+  to,
+  phoneNumberId,
+  comensalNombre,
+  restauranteNombre,
+  fecha,
+  hora,
+  numeroPersonas,
+  zonaNombre = "Salón Principal",
+}: {
+  to: string;
+  phoneNumberId?: string;
+  comensalNombre: string;
+  restauranteNombre: string;
+  fecha: string;
+  hora: string;
+  numeroPersonas: number | string;
+  zonaNombre?: string;
+}) {
+  const components = [
+    {
+      type: "body",
+      parameters: [
+        { type: "text", text: comensalNombre || "Comensal" },
+        { type: "text", text: restauranteNombre || "Restaurante" },
+        { type: "text", text: fecha },
+        { type: "text", text: hora },
+        { type: "text", text: `${numeroPersonas} personas` },
+        { type: "text", text: zonaNombre },
+      ],
+    },
+  ];
+
+  const res = await sendTemplateMessage({
+    to,
+    templateName: "reserva_mesa_confirmacion",
+    languageCode: "es",
+    components,
+    phoneNumberId,
+  });
+
+  // Si la plantilla aún no está aprobada en Meta, fallback elegante a mensaje de texto enriquecido
+  if (!res || res.error) {
+    console.warn("[WhatsApp API] Fallback de reserva_mesa_confirmacion a texto interactivo:", res?.error?.message);
+    return sendTextMessage(
+      to,
+      `¡Hola *${comensalNombre || "Comensal"}*! 🍽️\n\n` +
+      `Te confirmamos que tu mesa en *${restauranteNombre || "nuestro restaurante"}* está reservada con éxito:\n\n` +
+      `📅 *Fecha:* ${fecha}\n` +
+      `⏰ *Hora:* ${hora}\n` +
+      `👥 *Personas:* ${numeroPersonas}\n` +
+      `📍 *Zona:* ${zonaNombre}\n\n` +
+      `Si necesitas modificar o cancelar tu reserva, responde directamente a este mensaje.\n¡Os esperamos con todo listo! ✨`,
+      phoneNumberId
+    );
+  }
+
+  return res;
+}
+
+/**
+ * Envía la plantilla interactiva de Reconfirmación a 3 horas del servicio (reconfirmacion_mesa_3h)
+ * ¡El arma central contra el No-Show!
+ */
+export async function sendOfficialReconfirmacion3hTemplate({
+  to,
+  phoneNumberId,
+  comensalNombre,
+  restauranteNombre,
+  hora,
+  numeroPersonas,
+  idReserva,
+}: {
+  to: string;
+  phoneNumberId?: string;
+  comensalNombre: string;
+  restauranteNombre: string;
+  hora: string;
+  numeroPersonas: number | string;
+  idReserva?: number;
+}) {
+  const components = [
+    {
+      type: "body",
+      parameters: [
+        { type: "text", text: comensalNombre || "Comensal" },
+        { type: "text", text: restauranteNombre || "Restaurante" },
+        { type: "text", text: String(numeroPersonas || "varias") },
+        { type: "text", text: hora },
+      ],
+    },
+  ];
+
+  const res = await sendTemplateMessage({
+    to,
+    templateName: "reconfirmacion_mesa_3h",
+    languageCode: "es",
+    components,
+    phoneNumberId,
+  });
+
+  // Fallback si la plantilla de Meta está pendiente de aprobación: enviamos botones interactivos directos
+  if (!res || res.error) {
+    console.warn("[WhatsApp API] Fallback de reconfirmacion_mesa_3h a botones interactivos:", res?.error?.message);
+    const bodyText =
+      `¡Hola *${comensalNombre || "Comensal"}*! 🍽️\n\n` +
+      `En 3 horas os esperamos en *${restauranteNombre || "nuestro restaurante"}* para vuestra reserva de *${numeroPersonas} comensales* a las *${hora}*.\n\n` +
+      `Por favor, indícanos si confirmáis vuestra asistencia para tener vuestra mesa preparada:`;
+
+    const buttons = [
+      { id: idReserva ? `btn_confirmo_mesa_${idReserva}` : "btn_confirmo_mesa", title: "Sí, confirmamos" },
+      { id: idReserva ? `btn_libero_mesa_${idReserva}` : "btn_libero_mesa", title: "Liberar mesa" },
+    ];
+
+    return sendInteractiveButtons(to, bodyText, buttons, `${restauranteNombre} · Reconfirmación`, undefined, phoneNumberId);
+  }
+
+  return res;
+}
+
+/**
+ * Envía la plantilla oficial de Cancelación de Reserva de Mesa (cancelacion_reserva_mesa)
+ */
+export async function sendOfficialCancelacionReservaTemplate({
+  to,
+  phoneNumberId,
+  comensalNombre,
+  fecha,
+  hora,
+  restauranteNombre,
+}: {
+  to: string;
+  phoneNumberId?: string;
+  comensalNombre: string;
+  fecha: string;
+  hora: string;
+  restauranteNombre: string;
+}) {
+  const components = [
+    {
+      type: "body",
+      parameters: [
+        { type: "text", text: comensalNombre || "Comensal" },
+        { type: "text", text: fecha },
+        { type: "text", text: hora },
+        { type: "text", text: restauranteNombre || "Restaurante" },
+      ],
+    },
+  ];
+
+  const res = await sendTemplateMessage({
+    to,
+    templateName: "cancelacion_reserva_mesa",
+    languageCode: "es",
+    components,
+    phoneNumberId,
+  });
+
+  if (!res || res.error) {
+    return sendTextMessage(
+      to,
+      `¡Hola *${comensalNombre || "Comensal"}*! ❌\n\n` +
+      `Te confirmamos que tu reserva del *${fecha}* a las *${hora}* en *${restauranteNombre || "nuestro restaurante"}* ha sido cancelada.\n\n` +
+      `Agradecemos enormemente que nos hayas avisado para liberar la mesa. ¡Esperamos recibiros muy pronto! 👍`,
+      phoneNumberId
+    );
+  }
+
+  return res;
+}
+
+/**
+ * Envía la plantilla oficial de Modificación de Reserva de Mesa (modificacion_reserva_mesa)
+ */
+export async function sendOfficialModificacionReservaTemplate({
+  to,
+  phoneNumberId,
+  comensalNombre,
+  restauranteNombre,
+  fecha,
+  hora,
+  numeroPersonas,
+}: {
+  to: string;
+  phoneNumberId?: string;
+  comensalNombre: string;
+  restauranteNombre: string;
+  fecha: string;
+  hora: string;
+  numeroPersonas: number | string;
+}) {
+  const components = [
+    {
+      type: "body",
+      parameters: [
+        { type: "text", text: comensalNombre || "Comensal" },
+        { type: "text", text: restauranteNombre || "Restaurante" },
+        { type: "text", text: fecha },
+        { type: "text", text: hora },
+        { type: "text", text: `${numeroPersonas} personas` },
+      ],
+    },
+  ];
+
+  const res = await sendTemplateMessage({
+    to,
+    templateName: "modificacion_reserva_mesa",
+    languageCode: "es",
+    components,
+    phoneNumberId,
+  });
+
+  if (!res || res.error) {
+    return sendTextMessage(
+      to,
+      `¡Hola *${comensalNombre || "Comensal"}*! 🔄\n\n` +
+      `Tu reserva en *${restauranteNombre || "nuestro restaurante"}* ha sido modificada con éxito:\n\n` +
+      `📅 *Nueva fecha:* ${fecha}\n` +
+      `⏰ *Nueva hora:* ${hora}\n` +
+      `👥 *Comensales:* ${numeroPersonas}\n\n` +
+      `¡Nos vemos pronto!`,
+      phoneNumberId
+    );
+  }
+
+  return res;
+}
+
+/**
+ * Envía la plantilla de Bienvenida y Carta / Menú Gastronómico (bienvenida_carta_reservas)
+ */
+export async function sendOfficialBienvenidaCartaTemplate({
+  to,
+  phoneNumberId,
+  comensalNombre,
+  restauranteNombre,
+}: {
+  to: string;
+  phoneNumberId?: string;
+  comensalNombre: string;
+  restauranteNombre: string;
+}) {
+  const components = [
+    {
+      type: "body",
+      parameters: [
+        { type: "text", text: comensalNombre || "Comensal" },
+        { type: "text", text: restauranteNombre || "Restaurante" },
+      ],
+    },
+  ];
+
+  const res = await sendTemplateMessage({
+    to,
+    templateName: "bienvenida_carta_reservas",
+    languageCode: "es",
+    components,
+    phoneNumberId,
+  });
+
+  if (!res || res.error) {
+    const buttons = [
+      { id: "btn_reservar_mesa", title: "Reservar Mesa" },
+      { id: "btn_ver_carta", title: "Ver Carta / Menú" },
+    ];
+    return sendInteractiveButtons(
+      to,
+      `¡Bienvenido/a a *${restauranteNombre || "nuestro restaurante"}*! 🍽️✨\n\n` +
+      `Nos alegra saludarte. Aquí puedes consultar nuestra carta de temporada o reservar tu mesa de forma instantánea.`,
+      buttons,
+      `${restauranteNombre} · Reservas`,
+      undefined,
+      phoneNumberId
+    );
+  }
+
+  return res;
+}
+
 
 /**
  * Envía la plantilla oficial aprobada en Meta para Agendar Cita (coger_cita_dentok2)

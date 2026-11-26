@@ -135,8 +135,10 @@ export type FlowStatus = "DRAFT" | "PUBLISHED" | "DEPRECATED" | "BLOCKED";
 export type ProvisioningStatus = "not_started" | "in_progress" | "waiting_templates" | "ready" | "error";
 
 export interface WhatsAppClient {
-  id_clinica: number;
-  nombre_clinica: string;
+  id_clinica?: number;
+  id_restaurante?: number;
+  nombre?: string;
+  nombre_clinica?: string;
   telefono: string;
   whatsapp_waba_id?: string;
   whatsapp_phone_number_id?: string;
@@ -230,5 +232,126 @@ export interface ConversationRecord {
   last_message_at: string;
   created_at?: string;
   updated_at?: string;
+}
+
+// ==============================================================================
+// 🍽️ GASTRONOVA - MODELOS DE HOSTELERÍA Y RESTAURACIÓN
+// ==============================================================================
+
+export type EstadoReserva =
+  | "pendiente"
+  | "confirmada"
+  | "reconfirmada_3h"
+  | "sentada"
+  | "finalizada"
+  | "cancelada"
+  | "no_show";
+
+export type OrigenReserva =
+  | "whatsapp_bot"
+  | "portal_web"
+  | "telefono_manual"
+  | "walk_in";
+
+export interface RestauranteConfig {
+  id_restaurante: number;
+  nombre: string;
+  slug: string;
+  cif?: string;
+  direccion?: string;
+  ciudad?: string;
+  codigo_postal?: string;
+  telefono: string;
+  email?: string;
+  web?: string;
+  whatsapp_waba_id?: string;
+  whatsapp_phone_number_id?: string;
+  whatsapp_display_phone_number?: string;
+  whatsapp_verified_name?: string;
+  whatsapp_connection_status?: string;
+  whatsapp_access_token?: string;
+  aforo_maximo?: number;
+  tiempo_medio_mesa_minutos?: number;
+  antelacion_minima_horas?: number;
+  antelacion_maxima_dias?: number;
+  modo_turnos?: "fijos" | "continuo";
+  admite_ninos?: boolean;
+  admite_mascotas?: boolean;
+  politica_cancelacion?: string;
+  timezone: string;
+  activo?: boolean;
+  automation_enabled?: boolean;
+  human_takeover_enabled?: boolean;
+}
+
+export interface ZonaRestaurante {
+  id_zona: number;
+  id_restaurante: number;
+  nombre: string;
+  descripcion?: string;
+  activa: boolean;
+}
+
+export interface MesaRestaurante {
+  id_mesa: number;
+  id_restaurante: number;
+  id_zona?: number;
+  numero_mesa: string;
+  capacidad_minima: number;
+  capacidad_maxima: number;
+  es_combinable: boolean;
+  activa: boolean;
+}
+
+export interface TurnoServicio {
+  id_turno: number;
+  id_restaurante: number;
+  tipo: "almuerzo" | "cena";
+  nombre: string;
+  hora_inicio: string; // "13:30:00"
+  hora_fin: string;    // "15:15:00"
+  dias_semana?: number[];
+  capacidad_maxima_personas?: number;
+  activo: boolean;
+}
+
+export interface ComensalRecord {
+  id_comensal?: number;
+  id_restaurante: number;
+  nombre: string;
+  telefono: string;
+  email?: string;
+  total_reservas?: number;
+  total_no_shows?: number;
+  etiqueta?: "nuevo" | "habitual" | "vip" | "alerta_noshow";
+  alergenos_preferencias?: string;
+}
+
+export interface ReservaRecord {
+  id_reserva?: number;
+  id_restaurante: number;
+  id_comensal?: number;
+  id_mesa?: number;
+  id_turno?: number;
+  cliente_nombre: string;
+  cliente_telefono: string;
+  cliente_email?: string;
+  fecha: string; // YYYY-MM-DD
+  hora: string;  // HH:mm:ss o HH:mm
+  numero_personas: number;
+  personas?: number;
+  zona_preferida?: string;
+  notas_alergenos?: string;
+  estado: EstadoReserva;
+  origen: OrigenReserva;
+  reconfirmacion_enviada?: boolean;
+  reconfirmacion_enviada_at?: string;
+  reconfirmacion_respuesta?: "confirmada" | "cancelada";
+  created_at?: string;
+  updated_at?: string;
+  // Joins opcionales
+  restaurantes?: Partial<RestauranteConfig>;
+  mesas?: Partial<MesaRestaurante>;
+  turnos_servicio?: Partial<TurnoServicio>;
 }
 

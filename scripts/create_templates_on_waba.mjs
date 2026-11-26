@@ -1,7 +1,11 @@
 import fetch from 'node-fetch';
 
 const GRAPH_API_URL = 'https://graph.facebook.com/v21.0';
-const ACCESS_TOKEN = process.env.META_WA_ACCESS_TOKEN || 'EAAbMZBnocDPcBQXZAAa1jEiOoQJSTWaLTLzyWoAaERAjarPbviSjYXWCitQvX6CnhHNCEcNUnAWuiZAIU4VY7NjG7m8ZA9HwJzM6s8k29v4BxvfitmKkNdFTcQhMnPEcOUZCZBiNnA6ZACZCFRZBOyNJgK8XEwJa0UWqSxaTb9rosgMVtZC1ZBX4tMpNTZBU2ytZCjwZDZD';
+const ACCESS_TOKEN = process.env.META_WA_ACCESS_TOKEN || '';
+if (!ACCESS_TOKEN) {
+  console.error('Falta META_WA_ACCESS_TOKEN en el entorno.');
+  process.exit(1);
+}
 const WABA_ID = '1293044046188395'; // Clinica Prueba ID 93
 const BOOKING_FLOW_ID = 907815084924286;
 const MODIFY_FLOW_ID = 1479757553782418;

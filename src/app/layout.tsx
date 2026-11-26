@@ -1,57 +1,46 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-const siteUrl = "https://clinic-nova.com";
+const siteUrl = "https://gastronova.es";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "ClinicNova | Software Clínico & Asistente IA para WhatsApp 24/7",
-    template: "%s | ClinicNova",
+    default: "GastroNova | Reservas WhatsApp & Plano de Sala 2.5D para Restaurantes",
+    template: "%s | GastroNova",
   },
   description:
-    "Automatiza la captación de citas, recordatorios interactivos y rescate de cancelaciones por WhatsApp 24/7 en tu clínica médica, dental o estética con IA oficial de Meta.",
-  applicationName: "ClinicNova",
-  authors: [{ name: "ClinicNova Technologies", url: siteUrl }],
-  creator: "ClinicNova",
-  publisher: "ClinicNova",
+    "Plataforma SaaS B2B de reservas automatizadas por WhatsApp 24/7 con Meta Cloud API v22.0, plano de sala 2.5D interactivo y motor anti-no-show a 3 horas para restaurantes.",
+  applicationName: "GastroNova",
+  authors: [{ name: "GastroNova Hospitality Technologies", url: siteUrl }],
+  creator: "GastroNova",
+  publisher: "GastroNova",
   keywords: [
-    "software clinica dental",
-    "software para clinicas privadas",
-    "whatsapp automatizado clinica",
-    "gestion de citas clinica",
-    "recordatorios citas whatsapp",
-    "asistente ia clinica medica",
-    "software medicina estetica",
-    "cancelaciones citas medicas",
-    "meta cloud api whatsapp clinica",
+    "software reservas restaurantes",
+    "whatsapp automatizado restaurante",
+    "plano de sala restaurante interactivo",
+    "gestion de mesas hosteleria",
+    "anti no show restaurantes",
+    "libro de reservas digital restaurante",
+    "software sin comisiones por cubierto",
   ],
   alternates: {
     canonical: siteUrl,
   },
   openGraph: {
-    title: "ClinicNova | Software Clínico & Asistente IA para WhatsApp 24/7",
+    title: "GastroNova | Gestión de reservas y control de sala para restaurantes",
     description:
-      "Automatiza citas, recordatorios y rescate de cancelaciones por WhatsApp 24/7 en tu clínica médica, dental o estética.",
+      "Plataforma de reservas de WhatsApp, confirmación automática de llegadas y plano de sala interactivo para restaurantes.",
     url: siteUrl,
-    siteName: "ClinicNova",
+    siteName: "GastroNova",
     locale: "es_ES",
     type: "website",
-    images: [
-      {
-        url: "/original-icon.png",
-        width: 1024,
-        height: 1024,
-        alt: "ClinicNova Software Clínico & Asistente IA",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ClinicNova | Software Clínico & Asistente IA 24/7",
+    title: "GastroNova | Gestión de reservas y control de sala",
     description:
-      "Automatiza la captación de citas y rescate de cancelaciones por WhatsApp 24/7 en tu clínica.",
-    images: ["/original-icon.png"],
+      "Organiza las reservas de tu restaurante por WhatsApp con confirmación previa y plano de sala en tiempo real.",
   },
   robots: {
     index: true,
@@ -67,7 +56,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "ClinicNova",
+    title: "GastroNova",
   },
   formatDetection: {
     telephone: false,
@@ -85,16 +74,14 @@ export const metadata: Metadata = {
       { url: "/icons/apple-touch-icon.png?v=20261012_orig", sizes: "180x180", type: "image/png" },
     ],
   },
-  manifest: "/manifest.json",
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#FBFBFA",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -106,11 +93,11 @@ export default function RootLayout({
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": `${siteUrl}/#organization`,
-    name: "ClinicNova",
+    name: "GastroNova",
     url: siteUrl,
     logo: `${siteUrl}/original-icon.png`,
     description:
-      "Software de gestión médica con IA para clínicas dentales, estéticas y médicas. WhatsApp oficial 24/7 y sincronización en tiempo real.",
+      "Plataforma de reservas automatizadas por WhatsApp 24/7 y plano de sala 2.5D interactivo para restaurantes.",
     foundingDate: "2024",
     address: {
       "@type": "PostalAddress",
@@ -128,25 +115,24 @@ export default function RootLayout({
   const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "ClinicNova",
-    applicationCategory: "HealthcareApplication",
-    applicationSubCategory: "Medical Practice Management Software",
+    name: "GastroNova",
+    applicationCategory: "BusinessApplication",
+    applicationSubCategory: "Restaurant Table Management Software",
     operatingSystem: "Web, Cloud, iOS, Android",
     url: siteUrl,
     offers: {
       "@type": "Offer",
-      price: "590.00",
+      price: "149.00",
       priceCurrency: "EUR",
       priceValidUntil: "2027-12-31",
       availability: "https://schema.org/InStock",
     },
     featureList: [
-      "Agente Oficial de WhatsApp verificado con Meta Cloud API",
-      "Sincronización bidireccional con Google Calendar",
-      "Recordatorios interactivos 48h y 24h anti-ausencias",
-      "Rescate automático de huecos cancelados",
-      "Gestión multidoctor y gabinetes independientes",
-      "Cumplimiento RGPD Sanitario",
+      "Motor Oficial de WhatsApp con Meta Cloud API v22.0",
+      "Plano de sala interactivo en 2.5D y cenital",
+      "Protocolo Anti-No-Show a 3 horas con botón de reconfirmación",
+      "Libro de reservas multi-turno y gestión de aforos",
+      "0 € de comisiones por cubierto ni intermediarios",
     ],
   };
 
@@ -161,12 +147,12 @@ export default function RootLayout({
         <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261012_orig" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="ClinicNova" />
+        <meta name="apple-mobile-web-app-title" content="GastroNova" />
         <meta name="mobile-web-app-capable" content="yes" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap"
           rel="stylesheet"
         />
         <link
@@ -225,7 +211,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-black text-neutral-100 font-sans antialiased selection:bg-blue-600 selection:text-white">
+      <body className="min-h-full flex flex-col bg-[#FBFBFA] text-[#18181B] font-sans antialiased selection:bg-[#183B6B] selection:text-white">
         <div id="fb-root"></div>
         {children}
       </body>

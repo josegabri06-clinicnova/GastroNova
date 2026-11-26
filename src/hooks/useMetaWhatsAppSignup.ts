@@ -1,26 +1,15 @@
 import { useEffect } from 'react';
+import { authFetch } from '@/lib/auth-fetch';
 
 /**
- * Listener unificado y "a prueba de fallos" del Meta WhatsApp Embedded Signup.
- *
- * Reglas:
- *  - Acepta mensajes cuyo origen contenga 'facebook.com'.
- *  - Solo procesa mensajes `type === 'WA_EMBEDDED_SIGNUP'`.
- *  - En los eventos de finalización `FINISH` y
- *    `FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING` (Coexistence) captura
- *    directamente `waba_id` y `phone_number_id` del propio evento.
- *  - NO se bloquea por falta de `code`: si hay identificadores, se envía igual.
- *  - Autorrellena los inputs mediante `setWabaId` / `setPhoneNumberId`.
- *  - Notifica al backend de ClinicNova (Vercel) para el aprovisionamiento:
- *    POST https://clinicnovaa.vercel.app/api/whatsapp/onboard con
- *    { waba_id, phone_number_id, clinic_id }.
+ * Listener unificado de Meta WhatsApp Embedded Signup para GastroNova.
  */
 
 const getOnboardEndpoint = () => {
   if (typeof window !== 'undefined' && window.location.origin) {
     return `${window.location.origin}/api/whatsapp/onboard`;
   }
-  return 'https://clinic-nova.com/api/whatsapp/onboard';
+  return 'https://gastronova.es/api/whatsapp/onboard';
 };
 
 /** Eventos de finalización válidos (el segundo es el de Coexistence). */
@@ -90,10 +79,10 @@ export function useMetaWhatsAppSignup({
         if (phoneId && setPhoneNumberId) setPhoneNumberId(phoneId);
         if (wabaId && setWabaId) setWabaId(wabaId);
 
-        // Notificar al backend de ClinicNova.
+        // Notificar al backend autenticado de GastroNova.
         if (wabaId || phoneId) {
           try {
-            const response = await fetch(getOnboardEndpoint(), {
+            const response = await authFetch(getOnboardEndpoint(), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -127,7 +116,7 @@ export function useMetaWhatsAppSignup({
 
       console.log('🔐 [useMetaWhatsAppSignup] meta-auth-success recibido, resolviendo WABA y Phone ID en backend...');
       try {
-        const response = await fetch(getOnboardEndpoint(), {
+        const response = await authFetch(getOnboardEndpoint(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

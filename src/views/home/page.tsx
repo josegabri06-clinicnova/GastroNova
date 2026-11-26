@@ -8,22 +8,12 @@ import Pricing from './components/Pricing';
 import FAQ from './components/FAQ';
 import FinalCTA from './components/FinalCTA';
 import Footer from './components/Footer';
-import {
-  generateOrganizationSchema,
-  generateWebPageSchema,
-  generateSoftwareApplicationSchema,
-  generateLocalBusinessSchema,
-  generateFAQSchema,
-  generateBreadcrumbSchema,
-  generateServiceSchema,
-  generateWebSiteSchema
-} from '../../utils/seo';
 
 export default function HomePage() {
   const [isScrolled, setIsScrolled] = useState(false);
   const navigate = useNavigate();
 
-  // Detectar tokens de Supabase en la URL (reset de contraseña / invitación)
+  // Detectar tokens de Supabase en la URL (reset de contraseña)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const hash = window.location.hash;
@@ -42,65 +32,62 @@ export default function HomePage() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Update document head with SEO meta tags
+  // Set document title and SEO schema
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    
-    const schemas = [
-      generateOrganizationSchema(),
-      generateWebPageSchema(),
-      generateSoftwareApplicationSchema(),
-      generateLocalBusinessSchema(),
-      generateFAQSchema(),
-      generateBreadcrumbSchema(),
-      generateServiceSchema(),
-      generateWebSiteSchema()
-    ];
+    document.title = "GastroNova | Gestión de reservas y control de sala para restaurantes";
 
-    const scriptElements: HTMLScriptElement[] = [];
+    const schema = {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'GastroNova',
+      applicationCategory: 'HospitalityApplication',
+      operatingSystem: 'Web, Tablet, Mobile',
+      description: 'Gestión de reservas de WhatsApp, confirmación automática de llegadas y organización de mesas en sala para restaurantes.',
+      offers: {
+        '@type': 'Offer',
+        price: '149',
+        priceCurrency: 'EUR',
+      },
+    };
 
-    schemas.forEach((schema, index) => {
-      const script = document.createElement('script');
-      script.type = 'application/ld+json';
-      script.text = JSON.stringify(schema);
-      script.id = `schema-${index}`;
-      document.head.appendChild(script);
-      scriptElements.push(script);
-    });
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.text = JSON.stringify(schema);
+    script.id = 'gastronova-schema';
+    document.head.appendChild(script);
 
     return () => {
-      scriptElements.forEach(script => {
-        if (script.parentNode) {
-          script.parentNode.removeChild(script);
-        }
-      });
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
     };
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-neutral-100 font-sans selection:bg-blue-600 selection:text-white antialiased">
-      {/* 1. Header con efecto glassmorphism */}
+    <div className="min-h-screen bg-[#FBFBFA] text-[#18181B] font-sans selection:bg-[#183B6B] selection:text-white antialiased">
+      {/* 1. Header GastroNova */}
       <Navbar isScrolled={isScrolled} />
 
-      {/* 2. Hero limpio y de alto impacto con Demostración en vivo */}
+      {/* 2. Hero con demostración amplia de producto */}
       <Hero />
 
-      {/* 3. Tres Pilares de Valor (Atención 24/7, Rescate de Cancelaciones, Sincronización) */}
+      {/* 3. Recorrido de una reserva y comparativa de modelo */}
       <Benefits />
 
-      {/* 4. Especialidades Adaptadas y Prueba Social de Directores Médicos */}
+      {/* 4. Capacidades operativas de sala */}
       <SpecialtiesAndProof />
 
-      {/* 5. Tarifas Claras y Retorno de Inversión */}
+      {/* 5. Tarifas fijas transparentes */}
       <Pricing />
 
-      {/* 6. Preguntas Frecuentes y Resolución de Dudas */}
+      {/* 6. Preguntas frecuentes de hostelería */}
       <FAQ />
 
-      {/* 7. Llamada a la Acción Final y Contacto Directo */}
+      {/* 7. Demostración y contacto */}
       <FinalCTA />
 
-      {/* 8. Pie de Página */}
+      {/* 8. Footer */}
       <Footer />
     </div>
   );

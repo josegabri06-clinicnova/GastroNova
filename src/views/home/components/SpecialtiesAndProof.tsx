@@ -3,171 +3,122 @@ import { useNavigate } from 'react-router-dom';
 
 export default function SpecialtiesAndProof() {
   const navigate = useNavigate();
-  const [selectedSpecialty, setSelectedSpecialty] = useState(0);
+  const [activeTab, setActiveTab] = useState(0);
 
-  const specialties = [
+  const features = [
     {
-      id: 'dental',
-      label: 'Clínica Dental',
-      headline: 'Revisiones, limpiezas y tratamientos complejos',
+      id: 'turnos',
+      title: 'Turnos de comida y cena',
+      headline: 'Organiza la ocupación por franjas de servicio',
       description:
-        'Clasifica el motivo de consulta dental (urgencia, implantes, ortodoncia invisible), asigna gabinete disponible y envía instrucciones previas.',
-      metric: '+45%',
-      metricLabel: 'citas de tratamientos de alto valor',
-      route: '/clinicas-dentales',
-      tag: 'Odontología General & Especialidades',
+        'Configura turnos de almuerzo (13:30h, 15:00h) y cena (20:30h, 22:30h). El sistema calcula los huecos reales en base a la duración estimada del servicio para evitar solapamientos.',
+      actionText: 'Ver libro de reservas',
+      actionRoute: '/admin/reservas',
     },
     {
-      id: 'estetica',
-      label: 'Medicina Estética',
-      headline: 'Resolución de dudas sobre tratamientos y promociones',
+      id: 'zonas',
+      title: 'Múltiples zonas y terrazas',
+      headline: 'Separación por sala principal, terraza y barra',
       description:
-        'Atiende consultas de neuromoduladores, ácido hialurónico y aparatología 24/7. Envía recomendaciones previas y recordatorios de revisión.',
-      metric: '0',
-      metricLabel: 'leads perdidos en campañas publicitarias',
-      route: '/clinicas-esteticas',
-      tag: 'Centros y Clínicas Estéticas',
+        'Gestiona aforos diferenciados según la distribución de tu local. Cada zona cuenta con su propio listado de mesas y capacidad máxima para evitar sobreocupación.',
+      actionText: 'Explorar plano de sala',
+      actionRoute: '/admin/sala',
     },
     {
-      id: 'medica',
-      label: 'Policlínicas Médicas',
-      headline: 'Múltiples facultativos y agendas independientes',
+      id: 'alergenos',
+      title: 'Alérgenos y preferencias',
+      headline: 'Notas de cocina y peticiones especiales visibles',
       description:
-        'Coordina varias especialidades médicas (dermatología, ginecología, traumatología) sincronizando calendarios independientes sin solapamientos.',
-      metric: '78%',
-      metricLabel: 'reducción en volumen de llamadas a recepción',
-      route: '/clinicas-medicas',
-      tag: 'Centros Multidisciplinares',
+        'Registra celiaquías, intolerancias alimentarias o solicitudes de tronas y ubicaciones tranquilas. El equipo de sala y los camareros tienen acceso inmediato a la información antes de sentar la mesa.',
+      actionText: 'Consultar ficha de comensales',
+      actionRoute: '/admin/comensales',
     },
     {
-      id: 'fisio',
-      label: 'Fisioterapia & Salud',
-      headline: 'Agendamiento periódico y reactivación de pacientes',
+      id: 'atencion',
+      title: 'Intervención manual en chat',
+      headline: 'Pausa el bot cuando quieras atender en persona',
       description:
-        'Facilita la reserva ágil de sesiones recurrentes de rehabilitación y reactiva de forma automática a pacientes que pausaron su pauta.',
-      metric: '2.4x',
-      metricLabel: 'mayor recurrencia en sesiones periódicas',
-      route: '/demo',
-      tag: 'Fisioterapia, Osteopatía y Podología',
+        'El asistente responde de forma automática las solicitudes habituales, pero tu equipo puede pausarlo en cualquier momento con un clic para mantener una conversación personal con el cliente.',
+      actionText: 'Ver bandeja de WhatsApp',
+      actionRoute: '/admin/chat',
     },
   ];
 
-  const testimonials = [
-    {
-      quote:
-        'Antes perdíamos más de 2 horas al día atendiendo WhatsApps. Ahora el asistente lo gestiona todo con precisión y el equipo se centra 100% en los pacientes.',
-      name: 'Dra. Carmen Ruiz',
-      role: 'Directora Médica · Clínica Sonrisa',
-      tag: 'Dental',
-    },
-    {
-      quote:
-        'Las ausencias sin aviso se redujeron drásticamente desde las primeras semanas. Los recordatorios interactivos por WhatsApp son un antes y un después.',
-      name: 'Dr. Alejandro Mora',
-      role: 'Fundador · Centro Médico Salud+',
-      tag: 'Policlínica',
-    },
-    {
-      quote:
-        'Nuestras pacientes escriben por las tardes y fines de semana. ClinicNova responde de inmediato y cierra las citas de estética al instante.',
-      name: 'Laura Sánchez',
-      role: 'Gerente · Estética Nova',
-      tag: 'Estética',
-    },
-  ];
-
-  const active = specialties[selectedSpecialty];
+  const current = features[activeTab];
 
   return (
-    <section className="py-28 md:py-36 bg-[#000000] text-white border-t border-white/[0.08]">
-      <div className="max-w-6xl mx-auto px-6">
+    <section className="py-20 sm:py-28 bg-[#FBFBFA] border-t border-[#E5E7EB]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="text-xs uppercase tracking-[0.2em] text-neutral-500 font-mono mb-4 block">
-            Especialidades Médicas
-          </span>
-          <h2 className="text-4xl sm:text-6xl font-semibold tracking-[-0.035em] text-white leading-[1.08] mb-6">
-            Adaptado al protocolo de cada consulta.
+        <div className="max-w-2xl mb-12">
+          <p className="text-xs font-semibold tracking-wider uppercase text-[#183B6B] mb-2">
+            Capacidades del sistema
+          </p>
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-[#18181B] leading-tight">
+            Diseñado para la operativa diaria de sala.
           </h2>
-          <p className="text-lg sm:text-xl text-neutral-400 font-normal leading-relaxed">
-            Tiempos de gabinete, preparación previa y cualificación clínica configurados a la medida de tu especialidad.
+          <p className="text-sm sm:text-base text-[#52525B] mt-4 leading-relaxed">
+            Funcionalidades pensadas para la coordinación entre la recepción, los camareros y la cocina durante el pase.
           </p>
         </div>
 
-        {/* Minimalist Apple Pill Tabs */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-12">
-          {specialties.map((item, index) => {
-            const isSelected = selectedSpecialty === index;
+        {/* Feature Tabs */}
+        <div className="flex flex-wrap gap-2 mb-8 border-b border-[#E5E7EB] pb-3">
+          {features.map((item, idx) => {
+            const isSelected = activeTab === idx;
             return (
               <button
                 key={item.id}
-                onClick={() => setSelectedSpecialty(index)}
-                className={`px-5 py-2.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                onClick={() => setActiveTab(idx)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-white text-black shadow-sm'
-                    : 'bg-white/[0.04] text-neutral-400 border border-white/[0.08] hover:text-white hover:bg-white/[0.08]'
+                    ? 'bg-[#183B6B] text-white'
+                    : 'text-[#52525B] hover:text-[#18181B] hover:bg-[#F4F5F7]'
                 }`}
               >
-                {item.label}
+                {item.title}
               </button>
             );
           })}
         </div>
 
-        {/* Active Specialty Showcase Card */}
-        <div className="bg-neutral-950/70 border border-white/[0.08] rounded-[32px] p-8 sm:p-14 mb-20 backdrop-blur-2xl">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            <div className="md:col-span-7">
-              <span className="text-xs font-mono uppercase tracking-wider text-sky-400 block mb-3">
-                {active.tag}
+        {/* Active Feature Display */}
+        <div className="bg-white rounded-xl border border-[#E5E7EB] p-6 sm:p-10 shadow-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-8 space-y-4">
+              <span className="text-xs font-mono font-semibold text-[#183B6B] uppercase tracking-wider">
+                {current.title}
               </span>
-              <h3 className="text-2xl sm:text-4xl font-medium text-white tracking-[-0.02em] mb-5 leading-tight">
-                {active.headline}
+              <h3 className="text-xl sm:text-2xl font-semibold text-[#18181B] tracking-tight">
+                {current.headline}
               </h3>
-              <p className="text-base text-neutral-400 font-normal leading-relaxed mb-8">
-                {active.description}
+              <p className="text-sm sm:text-base text-[#52525B] leading-relaxed max-w-2xl">
+                {current.description}
               </p>
-              <button
-                onClick={() => navigate(active.route)}
-                className="inline-flex items-center gap-2 text-xs font-medium text-white hover:text-neutral-300 transition-colors cursor-pointer group"
-              >
-                <span>Ver detalles de integración</span>
-                <span className="group-hover:translate-x-0.5 transition-transform">→</span>
-              </button>
-            </div>
-
-            <div className="md:col-span-5 flex flex-col justify-center items-start md:items-end p-6 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
-              <span className="text-5xl sm:text-6xl font-semibold text-white tracking-tight leading-none mb-2">
-                {active.metric}
-              </span>
-              <span className="text-xs text-neutral-500 font-normal text-left md:text-right max-w-[200px]">
-                {active.metricLabel}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Minimalist Testimonials */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map((t, idx) => (
-            <div
-              key={idx}
-              className="bg-neutral-950/50 border border-white/[0.06] rounded-2xl p-7 flex flex-col justify-between"
-            >
-              <p className="text-sm text-neutral-300 font-normal leading-relaxed mb-6 italic">
-                “{t.quote}”
-              </p>
-              <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-medium text-white">{t.name}</h4>
-                  <span className="text-[11px] text-neutral-500">{t.role}</span>
-                </div>
-                <span className="text-[10px] font-mono text-neutral-400 bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 rounded">
-                  {t.tag}
-                </span>
+              <div className="pt-2">
+                <button
+                  onClick={() => navigate(current.actionRoute)}
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#183B6B] hover:underline cursor-pointer"
+                >
+                  <span>{current.actionText}</span>
+                  <i className="ri-arrow-right-line"></i>
+                </button>
               </div>
             </div>
-          ))}
+
+            <div className="lg:col-span-4 bg-[#FBFBFA] p-6 rounded-lg border border-[#E5E7EB] space-y-3">
+              <span className="text-xs font-semibold text-[#18181B] uppercase tracking-wider block">
+                Operativa en tiempo real
+              </span>
+              <p className="text-xs text-[#71717A] leading-relaxed">
+                Toda la información se sincroniza al momento entre los dispositivos de recepción y la sala sin recargar la pantalla.
+              </p>
+              <div className="pt-2 border-t border-[#E5E7EB] text-xs font-medium text-[#183B6B] flex items-center gap-1.5">
+                <i className="ri-checkbox-circle-line text-emerald-600"></i>
+                <span>Disponible en escritorio y tablet</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

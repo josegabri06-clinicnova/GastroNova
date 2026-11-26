@@ -10,6 +10,7 @@ import {
 } from "@/lib/whatsapp-service";
 import { recordChatMessage, toggleChatTakeover } from "@/lib/chat-store";
 import { supabase } from "@/lib/supabase";
+import { verifyMetaSignature } from "@/lib/auth-server";
 
 /**
  * GET: Handshake de verificación de Meta Developers
@@ -40,7 +41,13 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const payload = (await request.json()) as any;
+    const rawBody = await request.text();
+    const sigHeader = request.headers.get("x-hub-signature-256");
+    if (!verifyMetaSignature(rawBody, sigHeader)) {
+      console.warn("[Webhook WhatsApp] ❌ Firma X-Hub-Signature-256 inválida");
+      return NextResponse.json({ error: "Invalid signature" }, { status: 403 });
+    }
+    const payload = JSON.parse(rawBody) as any;
 
     const entry = payload.entry?.[0];
     const change = entry?.changes?.[0];
@@ -94,22 +101,22 @@ export async function POST(request: NextRequest) {
     }
 
     // Condición de seguridad multi-inquilino:
-    // Solo procesar y responder si el phone_number_id pertenece a una clínica dental activa en ClinicNova
+    // Localizar restaurante por phone_number_id (o fallback automático al piloto)
     const client = await getClientByPhoneNumberId(phoneNumberId);
 
-    if (!client || !client.id_clinica) {
+    if (!client || (!client.id_restaurante && !client.id_clinica)) {
       console.log(
-        `[Webhook WhatsApp] 🛑 Mensaje ignorado para Phone ID ${phoneNumberId} (no pertenece a ninguna clínica dental registrada y activa en ClinicNova)`
+        `[Webhook WhatsApp] 🛑 Mensaje ignorado para Phone ID ${phoneNumberId} (no pertenece a ningún restaurante registrado y activo en GastroNova)`
       );
       return NextResponse.json(
-        { status: "ignored_unregistered_clinic", phone_number_id: phoneNumberId },
+        { status: "ignored_unregistered_restaurant", phone_number_id: phoneNumberId },
         { status: 200 }
       );
     }
 
-    const clientId = client.id_clinica;
+    const clientId = client.id_restaurante || client.id_clinica || 1;
 
-    // 3. Comprobar si la conversación está en Takeover Humano (Coexistencia)
+    // 3. Comprobar si la conversación está en Takeover Humano (Coexistencia con maître/sala)
     const isTakeoverActive = await checkHumanTakeover(clientId, from);
 
     // Marcar como leído
@@ -132,7 +139,6 @@ export async function POST(request: NextRequest) {
         buttonId = interactive.list_reply?.id;
         text = interactive.list_reply?.title || text;
       } else if (interactive?.type === "nfm_reply") {
-        // Respuesta nativa del WhatsApp Flow (Agendar cita Dentok / modificar_cita_dentok)
         nfmReplyJson = interactive.nfm_reply?.response_json;
         console.log("[Webhook WhatsApp] 📝 Formulario Flow completado:", nfmReplyJson);
       }
@@ -142,15 +148,15 @@ export async function POST(request: NextRequest) {
     }
 
     console.log(
-      `[Webhook WhatsApp] 📩 Mensaje procesando de ${from} (${patientName}) para WABA PhoneId: ${phoneNumberId} (Clínica #${clientId}, Takeover: ${isTakeoverActive}):`,
+      `[Webhook WhatsApp] 📩 Mensaje procesando de ${from} (${patientName}) para WABA PhoneId: ${phoneNumberId} (Restaurante #${clientId}, Takeover: ${isTakeoverActive}):`,
       { text, buttonId, hasFlowJson: !!nfmReplyJson }
     );
 
-    // Registrar mensaje del paciente en el sistema de chat y actualizar conversación
+    // Registrar mensaje del comensal en el sistema de chat y actualizar conversación
     const patientMsgText =
       text ||
       (nfmReplyJson
-        ? "📝 [Formulario Flow completado]"
+        ? "📝 [Formulario completado]"
         : buttonId
         ? `🔘 [Botón pulsado: ${buttonId}]`
         : "Mensaje multimedia");
@@ -167,37 +173,41 @@ export async function POST(request: NextRequest) {
       console.warn("[Webhook WhatsApp] Error registrando mensaje en chat-store:", chatRecErr);
     }
 
-    // 4. Comprobar si el mensaje expresa intención explícita de agendar, modificar o cancelar cita, o interacción interactiva con Flows
+    // 4. Comprobar si el mensaje expresa intención explícita de reservar, modificar o liberar mesa
     const normalizedIncoming = (text || "").toLowerCase().trim();
-    const isAppointmentBookingIntent =
-      /(reserv|agend|coger|pedir|quiero|necesito|solicitar|darme|sacar|horario|hueco|disponib).*(cita|hora|consulta|turno|dentista|visita)/i.test(normalizedIncoming) ||
-      /(quiero|necesito|puedo|para).*(coger|pedir|reservar|agendar).*(cita)?/i.test(normalizedIncoming) ||
-      /^(cita|pedir cita|coger cita|reservar|agendar|quiero una cita|quiero coger una cita|quiero cita|nueva cita|consulta)$/i.test(normalizedIncoming);
+    const isReservationIntent =
+      /(reserv|mesa|cenar|comer|almorzar|hueco|disponib|sitio|turno).*(mesa|comida|cena|personas|comensales)?/i.test(normalizedIncoming) ||
+      /(quiero|necesito|puedo|para).*(reservar|mesa|cenar|comer)/i.test(normalizedIncoming) ||
+      /^(reserva|reservar|mesa|reservar mesa|quiero reservar|cenar|comer|carta|menu|menú)$/i.test(normalizedIncoming);
 
-    const isAppointmentManageIntent =
-      /(cambi|modif|mover|anul|cancel|pospon|reagend|reprogram).*(cita)?/i.test(normalizedIncoming);
+    const isManageReservationIntent =
+      /(cambi|modif|mover|anul|cancel|pospon|reagend|reprogram|liberar).*(mesa|reserva)?/i.test(normalizedIncoming);
 
-    const isInteractiveFlowAction = Boolean(buttonId) || Boolean(nfmReplyJson);
+    const isInteractiveAction =
+      Boolean(buttonId) ||
+      Boolean(nfmReplyJson) ||
+      normalizedIncoming.includes("confirmamos mesa") ||
+      normalizedIncoming.includes("liberar mesa");
 
-    const shouldAutoResumeBot = isAppointmentBookingIntent || isAppointmentManageIntent || isInteractiveFlowAction;
+    const shouldAutoResumeBot = isReservationIntent || isManageReservationIntent || isInteractiveAction;
 
     // Si el takeover humano está activo:
-    // Si el paciente pide una cita o interactúa con un Flow, reactivamos automáticamente el bot para no perder la conversión
+    // Si el comensal pide reserva o pulsa un botón interactivo, reactivamos automáticamente el bot
     if (isTakeoverActive) {
       if (shouldAutoResumeBot) {
-        console.log(`[Webhook WhatsApp] ⚡ Intención de cita detectada ("${text}") durante Modo Humano. Desactivando modo humano y reactivando bot automáticamente para ${from}.`);
+        console.log(`[Webhook WhatsApp] ⚡ Intención de reserva detectada ("${text}") durante Modo Humano. Reactivando bot automáticamente para ${from}.`);
         try {
           await toggleChatTakeover(from, false);
         } catch (tErr) {
           console.warn("[Webhook WhatsApp] Error al reactivar bot automáticamente:", tErr);
         }
       } else {
-        console.log(`[Webhook WhatsApp] ⏸️ Bot silenciado: Recepcionista atendiendo manualmente a ${from}.`);
+        console.log(`[Webhook WhatsApp] ⏸️ Bot silenciado: Maître atendiendo manualmente a ${from}.`);
         return NextResponse.json({ status: "human_takeover_active" }, { status: 200 });
       }
     }
 
-    // Procesar de forma obligatoria y síncrona en el contexto Serverless
+    // Procesar de forma síncrona en el contexto Serverless
     try {
       const result = await processIncomingMessage({
         from,

@@ -3,194 +3,274 @@ import { useNavigate } from 'react-router-dom';
 export default function Hero() {
   const navigate = useNavigate();
 
-  const scrollToContact = () => {
-    const element = document.getElementById('contact');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  const scrollToPricing = () => {
-    const element = document.getElementById('pricing');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+  const handleScrollToContact = () => {
+    const el = document.getElementById('contacto');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
   return (
-    <header className="relative min-h-[92vh] flex flex-col items-center justify-center overflow-hidden bg-[#000000] text-white pt-32 pb-24 md:pt-44 md:pb-32">
-      {/* Subtle, refined ambient lighting */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-b from-blue-600/15 via-sky-500/8 to-transparent blur-[140px] pointer-events-none" />
+    <section id="producto" className="pt-28 sm:pt-36 pb-20 sm:pb-28 border-b border-[#E5E7EB] bg-[#FBFBFA]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Top Text Section */}
+        <div className="max-w-3xl mb-12 sm:mb-16">
+          <p className="text-xs font-semibold tracking-wider uppercase text-[#183B6B] mb-3">
+            Gestión de reservas y sala
+          </p>
 
-      <div className="relative z-10 w-full max-w-5xl mx-auto px-6 text-center">
-        {/* Apple-style Category Tag */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] backdrop-blur-xl text-neutral-300 text-xs font-normal mb-8 tracking-tight">
-          <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-          <span>Software de gestión médica con IA para WhatsApp</span>
-        </div>
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-[#18181B] leading-[1.1] mb-6">
+            Las reservas y la sala, <br className="hidden sm:inline" />
+            <span className="font-serif italic font-normal text-[#183B6B]">bajo control.</span>
+          </h1>
 
-        {/* Apple Headline: Large, confident, uncluttered */}
-        <h1 className="text-5xl sm:text-7xl md:text-8xl font-semibold tracking-[-0.035em] text-white leading-[1.04] max-w-4xl mx-auto">
-          Tu clínica.
-          <span className="block text-neutral-400 font-normal mt-2 sm:mt-3">
-            En piloto automático.
-          </span>
-        </h1>
+          <p className="text-base sm:text-lg text-[#52525B] leading-relaxed max-w-2xl mb-8">
+            Gestiona las reservas de WhatsApp, confirma las llegadas y organiza las mesas desde un mismo lugar. Sin comisiones por cubierto ni llamadas repetitivas en pleno servicio.
+          </p>
 
-        {/* Airy, breathable subtitle */}
-        <p className="text-lg sm:text-xl text-neutral-400 max-w-2xl mx-auto font-normal leading-relaxed mt-6 sm:mt-8">
-          Captación de citas por WhatsApp 24/7, agenda sincronizada en tiempo real y rescate de citas canceladas para clínicas privadas.
-        </p>
+          {/* Action CTAs */}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={handleScrollToContact}
+              className="px-5 py-3 rounded-lg bg-[#183B6B] hover:bg-[#122D52] text-white font-medium text-sm transition-all cursor-pointer shadow-xs"
+            >
+              Solicitar una demo
+            </button>
 
-        {/* Apple-style Pill Actions */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mt-9 mb-16">
-          <button
-            onClick={scrollToContact}
-            className="w-full sm:w-auto px-7 py-3 rounded-full bg-white hover:bg-neutral-200 text-black font-medium text-sm transition-all shadow-sm cursor-pointer"
-          >
-            Solicitar demo gratuita
-          </button>
+            <button
+              onClick={() => navigate('/admin/sala')}
+              className="px-5 py-3 rounded-lg bg-white border border-[#E5E7EB] hover:bg-[#F4F5F7] text-[#18181B] font-medium text-sm transition-all cursor-pointer flex items-center gap-2"
+            >
+              <i className="ri-layout-grid-line text-[#183B6B]"></i>
+              <span>Ver plano de sala</span>
+            </button>
 
-          <button
-            onClick={() => navigate('/prueba-whatsapp')}
-            className="w-full sm:w-auto px-7 py-3 rounded-full bg-white/[0.05] hover:bg-white/[0.1] text-white border border-white/10 font-normal text-sm backdrop-blur-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <i className="ri-whatsapp-fill text-emerald-400 text-base"></i>
-            <span>Probar asistente en WhatsApp</span>
-          </button>
-        </div>
-
-        {/* Software Showcase Frame (Hardware / Glass Apple-grade Mockup) */}
-        <div className="relative mx-auto max-w-4xl rounded-2xl md:rounded-3xl border border-white/[0.1] bg-neutral-950/70 p-2 sm:p-3 backdrop-blur-2xl shadow-[0_20px_80px_rgba(0,0,0,0.8)]">
-          {/* Subtle Window Header */}
-          <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.06] mb-3">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-neutral-700/80"></span>
-              <span className="w-2.5 h-2.5 rounded-full bg-neutral-700/80"></span>
-              <span className="w-2.5 h-2.5 rounded-full bg-neutral-700/80"></span>
-            </div>
-            <span className="text-[11px] font-mono text-neutral-500">clinic-nova.com/admin/dashboard</span>
-            <div className="w-10"></div>
-          </div>
-
-          {/* Software Content Preview */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-2 text-left">
-            {/* Left: Agenda & Metrics Card */}
-            <div className="md:col-span-7 bg-neutral-900/60 rounded-xl p-5 border border-white/[0.05]">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <span className="text-xs text-neutral-400 uppercase tracking-wider block">Agenda de Hoy</span>
-                  <h4 className="text-base font-medium text-white">Dentok Murcia</h4>
-                </div>
-                <span className="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                  98% Ocupación
-                </span>
-              </div>
-
-              {/* Sample Slot Items */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.05]">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-sky-400">09:00</span>
-                    <div>
-                      <span className="text-xs font-medium text-white block">Jose Gabriel C.</span>
-                      <span className="text-[11px] text-neutral-400">Dr. Luis Carlos · Revisión General</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded">Confirmada</span>
-                </div>
-
-                <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.05]">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-sky-400">10:00</span>
-                    <div>
-                      <span className="text-xs font-medium text-white block">María Fernández</span>
-                      <span className="text-[11px] text-neutral-400">Dra. Ana · Ortodoncia Invisible</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded">Confirmada</span>
-                </div>
-
-                <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-500/[0.05] border border-emerald-500/20">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-emerald-400">11:00</span>
-                    <div>
-                      <span className="text-xs font-medium text-white block">Carlos Martínez</span>
-                      <span className="text-[11px] text-emerald-400">⚡ Rescatado de Lista de Espera</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">Rescatada</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right: WhatsApp Flow Live Simulation Card */}
-            <div className="md:col-span-5 bg-neutral-900/60 rounded-xl p-5 border border-white/[0.05] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-3 pb-2 border-b border-white/[0.05]">
-                  <i className="ri-whatsapp-fill text-emerald-400 text-lg"></i>
-                  <span className="text-xs font-medium text-white">WhatsApp Cloud Oficial</span>
-                </div>
-
-                <div className="space-y-2 text-xs">
-                  <div className="bg-emerald-950/40 text-emerald-200 border border-emerald-500/20 rounded-xl p-3">
-                    <p className="font-medium mb-1">🎉 ¡Cita confirmada con éxito!</p>
-                    <p className="text-[11px] text-neutral-300">• Martes, 10:00 h</p>
-                    <p className="text-[11px] text-neutral-300">• Dr. Luis Carlos</p>
-                    <div className="mt-2 pt-2 border-t border-emerald-500/20 flex gap-2">
-                      <span className="text-[10px] text-sky-400 underline">Añadir a Apple Cal</span>
-                      <span className="text-[10px] text-sky-400 underline">Google Cal</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3 pt-2 text-center text-[11px] text-neutral-400">
-                Sincronización instantánea con agenda
-              </div>
-            </div>
+            <button
+              onClick={() => navigate('/admin/reservas')}
+              className="px-4 py-3 rounded-lg text-[#52525B] hover:text-[#18181B] font-medium text-sm transition-all cursor-pointer"
+            >
+              Ver libro de reservas →
+            </button>
           </div>
         </div>
 
-        {/* Minimalist Metrics Strip */}
-        <div className="pt-16 grid grid-cols-2 sm:grid-cols-4 gap-8 max-w-3xl mx-auto text-center">
-          <div>
-            <span className="block text-2xl sm:text-3xl font-semibold text-white tracking-tight">
-              +50
-            </span>
-            <span className="text-xs text-neutral-400 font-normal mt-1 block">
-              Clínicas activas
+        {/* Wide Product Preview */}
+        <div className="bg-white rounded-xl border border-[#E5E7EB] shadow-xs overflow-hidden">
+          {/* Header Bar */}
+          <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3 bg-[#FBFBFA]">
+            <div className="flex items-center gap-3">
+              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span className="text-xs font-semibold text-[#18181B]">
+                Servicio de Cena · Turno 21:00h
+              </span>
+              <span className="text-xs text-[#71717A] hidden sm:inline">
+                · Sala Principal (84% ocupación)
+              </span>
+            </div>
+
+            <span className="text-[11px] text-[#71717A] font-medium px-2.5 py-1 rounded bg-white border border-[#E5E7EB]">
+              Demostración con datos de ejemplo
             </span>
           </div>
 
+          {/* Product Canvas */}
+          <div className="p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 bg-white">
+            {/* Left: Arrivals & Service List */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-[#18181B] uppercase tracking-wider">
+                  Próximas llegadas (4 mesas)
+                </h3>
+                <span className="text-xs text-[#71717A]">Pase de las 21:00h</span>
+              </div>
+
+              <div className="divide-y divide-[#F4F5F7] border border-[#E5E7EB] rounded-lg overflow-hidden bg-white">
+                {/* Item 1 */}
+                <div className="p-3.5 flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#18181B]">Alejandro Gómez</span>
+                      <span className="text-[11px] font-mono text-[#71717A] bg-[#F4F5F7] px-1.5 py-0.2 rounded">Mesa 1</span>
+                    </div>
+                    <p className="text-xs text-[#52525B] mt-0.5">4 comensales · 21:00h · Menú cerrado</p>
+                  </div>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    Confirmada (3h)
+                  </span>
+                </div>
+
+                {/* Item 2 */}
+                <div className="p-3.5 flex items-start justify-between gap-3 bg-[#FBFBFA]/50">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#18181B]">Marta Sánchez</span>
+                      <span className="text-[11px] font-mono text-[#71717A] bg-[#F4F5F7] px-1.5 py-0.2 rounded">Mesa 2</span>
+                    </div>
+                    <p className="text-xs text-[#52525B] mt-0.5">2 comensales · 21:15h · Comanda en marcha</p>
+                  </div>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                    En sala
+                  </span>
+                </div>
+
+                {/* Item 3 */}
+                <div className="p-3.5 flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#18181B]">Grupo Garrido</span>
+                      <span className="text-[11px] font-mono text-[#71717A] bg-[#F4F5F7] px-1.5 py-0.2 rounded">Mesa 3</span>
+                    </div>
+                    <p className="text-xs text-[#52525B] mt-0.5">6 comensales · 21:30h · 1 celíaco</p>
+                  </div>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    Confirmada (3h)
+                  </span>
+                </div>
+
+                {/* Item 4 */}
+                <div className="p-3.5 flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#18181B]">Beatriz Morales</span>
+                      <span className="text-[11px] font-mono text-[#71717A] bg-[#F4F5F7] px-1.5 py-0.2 rounded">Mesa 4</span>
+                    </div>
+                    <p className="text-xs text-[#52525B] mt-0.5">4 comensales · 21:30h · WhatsApp directo</p>
+                  </div>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F4F5F7] text-[#52525B] border border-[#E5E7EB]">
+                    Pendiente llegada
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Floor Map Overview */}
+            <div className="lg:col-span-7 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-[#18181B] uppercase tracking-wider">
+                  Disposición de mesas en sala
+                </h3>
+                <div className="flex items-center gap-2 text-xs text-[#71717A]">
+                  <span className="flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Ocupada
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-amber-500"></span> Confirmada
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-[#E5E7EB]"></span> Libre
+                  </span>
+                </div>
+              </div>
+
+              {/* Schematic Tables Grid */}
+              <div className="p-5 border border-[#E5E7EB] rounded-lg bg-[#FBFBFA] min-h-[260px] flex flex-col justify-between">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {/* Table 1 */}
+                  <div className="p-3 bg-white rounded-lg border border-[#E5E7EB] hover:border-[#183B6B] transition-colors">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-semibold text-[#18181B]">Mesa 1</span>
+                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    </div>
+                    <p className="text-xs text-[#52525B]">4 pax · A. Gómez</p>
+                    <p className="text-[11px] text-[#71717A] mt-1">21:00h</p>
+                  </div>
+
+                  {/* Table 2 */}
+                  <div className="p-3 bg-white rounded-lg border border-[#E5E7EB] hover:border-[#183B6B] transition-colors">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-semibold text-[#18181B]">Mesa 2</span>
+                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </div>
+                    <p className="text-xs text-[#52525B]">2 pax · M. Sánchez</p>
+                    <p className="text-[11px] text-[#71717A] mt-1">Sentados</p>
+                  </div>
+
+                  {/* Table 3 */}
+                  <div className="p-3 bg-white rounded-lg border border-[#E5E7EB] hover:border-[#183B6B] transition-colors">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-semibold text-[#18181B]">Mesa 3</span>
+                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    </div>
+                    <p className="text-xs text-[#52525B]">6 pax · G. Garrido</p>
+                    <p className="text-[11px] text-[#71717A] mt-1">21:30h</p>
+                  </div>
+
+                  {/* Table 4 */}
+                  <div className="p-3 bg-white rounded-lg border border-[#E5E7EB] hover:border-[#183B6B] transition-colors">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-semibold text-[#18181B]">Mesa 4</span>
+                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    </div>
+                    <p className="text-xs text-[#52525B]">4 pax · B. Morales</p>
+                    <p className="text-[11px] text-[#71717A] mt-1">21:30h</p>
+                  </div>
+
+                  {/* Table 5 (Free) */}
+                  <div className="p-3 bg-white rounded-lg border border-dashed border-[#E5E7EB]">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-medium text-[#71717A]">Mesa 5</span>
+                      <span className="w-2 h-2 rounded-full bg-[#E5E7EB]"></span>
+                    </div>
+                    <p className="text-xs text-[#71717A]">2 pax · Disponible</p>
+                    <p className="text-[11px] text-emerald-700 mt-1">Libre en 2º turno</p>
+                  </div>
+
+                  {/* Table 6 (Terraza) */}
+                  <div className="p-3 bg-white rounded-lg border border-[#E5E7EB] hover:border-[#183B6B] transition-colors">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-semibold text-[#18181B]">Terraza 1</span>
+                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    </div>
+                    <p className="text-xs text-[#52525B]">4 pax · C. Ruiz</p>
+                    <p className="text-[11px] text-[#71717A] mt-1">21:45h</p>
+                  </div>
+                </div>
+
+                <div className="pt-3 mt-4 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-[#71717A]">
+                  <span>Visualización en modo cenital y perspectiva</span>
+                  <button
+                    onClick={() => navigate('/admin/sala')}
+                    className="text-[#183B6B] font-medium hover:underline flex items-center gap-1"
+                  >
+                    <span>Abrir plano interactivo</span>
+                    <i className="ri-arrow-right-line text-xs"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Real Value Columns */}
+        <div className="mt-12 sm:mt-16 grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 pt-8 border-t border-[#E5E7EB]">
           <div>
-            <span className="block text-2xl sm:text-3xl font-semibold text-white tracking-tight">
-              −85%
-            </span>
-            <span className="text-xs text-neutral-400 font-normal mt-1 block">
-              Cancelaciones vacías
-            </span>
+            <h4 className="text-sm font-semibold text-[#18181B] mb-1">
+              Sin peajes por cubierto
+            </h4>
+            <p className="text-xs sm:text-sm text-[#52525B] leading-relaxed">
+              Tarifa plana de software. A diferencia de las plataformas que cobran de 2 a 4 euros por cada comensal sentado, mantienes todo tu margen.
+            </p>
           </div>
 
           <div>
-            <span className="block text-2xl sm:text-3xl font-semibold text-white tracking-tight">
-              24/7
-            </span>
-            <span className="text-xs text-neutral-400 font-normal mt-1 block">
-              Atención inmediata
-            </span>
+            <h4 className="text-sm font-semibold text-[#18181B] mb-1">
+              Reconfirmación directa por WhatsApp
+            </h4>
+            <p className="text-xs sm:text-sm text-[#52525B] leading-relaxed">
+              Aviso automático 3 horas antes del turno con botones directos. Si el cliente no puede asistir, la mesa se libera al momento.
+            </p>
           </div>
 
           <div>
-            <span className="block text-2xl sm:text-3xl font-semibold text-white tracking-tight">
-              100%
-            </span>
-            <span className="text-xs text-neutral-400 font-normal mt-1 block">
-              Meta Cloud API oficial
-            </span>
+            <h4 className="text-sm font-semibold text-[#18181B] mb-1">
+              Organización de sala en vivo
+            </h4>
+            <p className="text-xs sm:text-sm text-[#52525B] leading-relaxed">
+              Sienta a los comensales, reasigna mesas y consulta notas de cocina y alérgenos directamente desde la tablet o el ordenador.
+            </p>
           </div>
         </div>
       </div>
-    </header>
+    </section>
   );
 }

@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import ClientHome from "./ClientHome";
 
 export const metadata: Metadata = {
-  title: "ClinicNova | Software Clínico & Asistente IA para WhatsApp 24/7",
+  title: "GastroNova | Gestión de reservas y control de sala para restaurantes",
   description:
-    "Automatiza la captación de citas, recordatorios interactivos y rescate de cancelaciones por WhatsApp 24/7 en tu clínica dental, estética o médica.",
+    "Gestión de reservas directas por WhatsApp sin comisiones por cubierto, confirmación automática de llegadas y plano de sala en tiempo real para restaurantes.",
   alternates: {
-    canonical: "https://clinic-nova.com",
+    canonical: "https://gastronova.es",
   },
   openGraph: {
-    title: "ClinicNova | Software Clínico & Asistente IA para WhatsApp 24/7",
+    title: "GastroNova | Gestión de reservas y control de sala para restaurantes",
     description:
-      "Automatiza citas y recordatorios en tu clínica médica, dental o estética con IA oficial de Meta Cloud API.",
-    url: "https://clinic-nova.com",
-    siteName: "ClinicNova",
+      "Plataforma para hostelería: reservas por WhatsApp sin peajes por cubierto, confirmación de llegadas y plano de mesas interactivo.",
+    url: "https://gastronova.es",
+    siteName: "GastroNova",
     type: "website",
   },
 };
@@ -25,42 +25,34 @@ export default function Page() {
     mainEntity: [
       {
         "@type": "Question",
-        name: "¿Cómo funciona la gestión automatizada por WhatsApp?",
+        name: "¿Cómo funciona la reserva automatizada por WhatsApp?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "ClinicNova se conecta oficialmente a la API de WhatsApp de Meta y comprende el lenguaje natural de los pacientes para agendar citas, verificar disponibilidad y enviar recordatorios 24/7.",
+          text: "GastroNova se conecta directamente con la API oficial de Meta WhatsApp Cloud v22.0. Conversa en lenguaje natural, comprueba turnos y aforos en Supabase y confirma la mesa sin intervención humana.",
         },
       },
       {
         "@type": "Question",
-        name: "¿Cuánto tiempo tarda la puesta en marcha?",
+        name: "¿Qué es el protocolo Anti-No-Show de 3 horas?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "En menos de 72 horas tu clínica queda totalmente configurada y operativa con doctores, duraciones de consulta y tratamientos.",
+          text: "Exactamente 3 horas antes del servicio, GastroNova envía un WhatsApp interactivo al comensal con botones de Confirmar o Liberar Mesa. Si cancela, la mesa se asigna inmediatamente a la lista de espera.",
         },
       },
       {
         "@type": "Question",
-        name: "¿Qué ocurre si un paciente cancela o anula su cita?",
+        name: "¿Hay comisión por comensal o cubierto como en TheFork?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "El sistema actualiza el calendario en tiempo real y ofrece el hueco cancelado a pacientes en lista de espera automáticamente para evitar sillones vacíos.",
+          text: "Cero euros. GastroNova opera con suscripción fija de software. Todos los clientes y comensales son propiedad directa de tu restaurante.",
         },
       },
       {
         "@type": "Question",
-        name: "¿Se sincroniza con el calendario de la clínica?",
+        name: "¿Funciona en iPad o tablet de sala?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Sí, cuenta con sincronización bidireccional en tiempo real con Google Calendar y sistemas de gestión de clínica.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "¿Cumple con el RGPD y normativas sanitarias?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Totalmente. Utilizamos infraestructura oficial certificada de Meta Cloud API con cifrado de extremo a extremo y cumplimos el RGPD europeo para datos de salud.",
+          text: "Sí, el plano de sala 2.5D y el libro de reservas están optimizados para pantallas táctiles y tablets en barra o atril de maître.",
         },
       },
     ],
@@ -76,15 +68,15 @@ export default function Page() {
 
       {/* Contenido semántico SSR para indexación de Google e IAs */}
       <section className="sr-only">
-        <h1>ClinicNova: Software de Gestión para Clínicas Privadas con IA y WhatsApp</h1>
+        <h1>GastroNova: Software de reservas por WhatsApp y plano de sala para restaurantes</h1>
         <p>
-          Automatiza la captación de citas médicas, recordatorios interactivos anti-ausencias y
-          rescate de cancelaciones 24/7 con integración oficial de Meta Cloud API y Google Calendar.
+          Organiza reservas por WhatsApp oficial, gestiona mesas con plano interactivo
+          en tiempo real y confirma las llegadas con avisos automáticos a 3 horas.
         </p>
-        <h2>Especialidades Médicas</h2>
-        <p>Clínicas Dentales, Medicina Estética, Policlínicas y Centros de Fisioterapia.</p>
+        <h2>Tipos de Restaurante</h2>
+        <p>Restaurantes gastronómicos, bistrós, grupos hosteleros y locales con terraza y doble turno.</p>
         <h2>Tarifas</h2>
-        <p>Puesta en marcha: 1.000 € pago único. Suscripción: 590 €/mes todo incluido sin permanencia.</p>
+        <p>Puesta en marcha e implantación: 490 € pago único. Suscripción de sala: 149 €/mes sin comisión por cubierto.</p>
       </section>
 
       {/* Aplicación Interactiva en Cliente */}

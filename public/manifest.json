@@ -1,15 +1,15 @@
 {
-  "name": "ClinicNova | Software Clínico & Asistente IA",
-  "short_name": "ClinicNova",
-  "description": "Plataforma médica de gestión clínica, agenda y automatización de WhatsApp 24/7.",
-  "start_url": "/admin/dashboard",
+  "name": "GastroNova | Reservas WhatsApp & Sala 2.5D",
+  "short_name": "GastroNova",
+  "description": "Plataforma de gestión de reservas automatizadas por WhatsApp y plano de sala 2.5D para restaurantes.",
+  "start_url": "/admin/sala",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#FFFFFF",
-  "theme_color": "#0284C7",
+  "background_color": "#07090E",
+  "theme_color": "#D97706",
   "lang": "es",
-  "categories": ["medical", "business", "productivity"],
+  "categories": ["business", "food", "productivity"],
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
@@ -31,31 +31,31 @@
   ],
   "shortcuts": [
     {
-      "name": "Agenda de Citas",
-      "short_name": "Citas",
-      "description": "Ver y gestionar citas en tiempo real",
-      "url": "/admin/citas",
+      "name": "Plano de Sala 2.5D",
+      "short_name": "Sala",
+      "description": "Ver ocupación de mesas en tiempo real",
+      "url": "/admin/sala",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Dashboard",
-      "short_name": "Inicio",
-      "description": "Resumen general de la clínica",
-      "url": "/admin/dashboard",
+      "name": "Libro de Reservas",
+      "short_name": "Reservas",
+      "description": "Run sheet y turnos del restaurante",
+      "url": "/admin/reservas",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Pacientes",
-      "short_name": "Pacientes",
-      "description": "Directorio de pacientes",
-      "url": "/admin/pacientes",
+      "name": "Comensales & VIP",
+      "short_name": "Comensales",
+      "description": "Historial de clientes y preferencias",
+      "url": "/admin/comensales",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Facturas",
-      "short_name": "Facturas",
-      "description": "Facturación y cobros",
-      "url": "/admin/facturas",
+      "name": "WhatsApp Sala",
+      "short_name": "WhatsApp",
+      "description": "Chat en vivo con clientes",
+      "url": "/admin/chat",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     }
   ]

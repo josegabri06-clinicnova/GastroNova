@@ -17,7 +17,7 @@ const CLINIC_TIMEZONE = process.env.CLINIC_TIMEZONE || "Europe/Madrid";
 export async function GET() {
   return NextResponse.json({
     status: "active",
-    message: "ClinicNova WhatsApp Flows Data Endpoint Online",
+    message: "GastroNova WhatsApp Flows Data Endpoint Online",
   });
 }
 

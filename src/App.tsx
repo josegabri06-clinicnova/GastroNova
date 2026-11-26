@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
-import { BrowserRouter } from 'react-router-dom';
-import { AppRoutes } from './router';
-import SplashLoader from './components/SplashLoader';
-import { DoctorSessionProvider } from './context/DoctorSessionContext';
+import React, { useEffect, useState } from "react";
+import { BrowserRouter } from "react-router-dom";
+import { AppRoutes } from "./router";
+import SplashLoader from "./components/SplashLoader";
+import { RestaurantProvider } from "./context/RestaurantContext";
 
 export default function App() {
   const [mounted, setMounted] = useState(false);
@@ -19,9 +19,9 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <DoctorSessionProvider>
+      <RestaurantProvider>
         <AppRoutes />
-      </DoctorSessionProvider>
+      </RestaurantProvider>
     </BrowserRouter>
   );
 }

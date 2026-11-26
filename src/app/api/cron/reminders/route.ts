@@ -15,6 +15,7 @@ import {
   sendPostVisitReviewRequest,
   send3MonthRecall,
 } from "@/lib/bot-engine";
+import { isAuthorizedCronRequest } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,12 +29,11 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("authorization");
-    const apiKeyHeader = request.headers.get("x-api-key");
-    const searchParams = request.nextUrl.searchParams;
-    const querySecret = searchParams.get("secret") || searchParams.get("apiKey") || searchParams.get("key");
+    if (!isAuthorizedCronRequest(request)) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
 
-    console.log("[Cron Automation] ⏰ Iniciando ejecutor de recordatorios, reseñas y recall de ClinicNova...");
+    console.log("[Cron Automation] ⏰ Iniciando ejecutor de recordatorios, reseñas y recall de GastroNova...");
 
     const results48h: Array<{ id?: string; phone: string; status: string }> = [];
     const results24h: Array<{ id?: string; phone: string; status: string }> = [];

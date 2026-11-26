@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { authErrorResponse, requireTenantAccess } from "@/lib/auth-server";
 import { DateTime } from "luxon";
 
 export const dynamic = "force-dynamic";
@@ -7,94 +8,72 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const clinicIdParam = searchParams.get("clinicId") || searchParams.get("id_clinica") || "1";
-    const clinicId = Number(clinicIdParam);
+    const restIdParam = searchParams.get("restaurantId") || searchParams.get("id_restaurante") || searchParams.get("clinicId");
+    const reqRestId = restIdParam ? Number(restIdParam) : null;
+    const tenant = await requireTenantAccess(request, reqRestId);
+    const restaurantId = tenant.restaurantId;
 
     const nowMadrid = DateTime.now().setZone("Europe/Madrid");
     const todayStr = nowMadrid.toFormat("yyyy-MM-dd");
 
-    // 1. Obtener todas las citas de la clínica con service_role (bypassing RLS)
-    const { data: allAppointments, error } = await supabase
-      .from("citas_generadas_v2")
+    // 1. Obtener todas las reservas del restaurante en Supabase
+    const { data: allReservas, error } = await supabase
+      .from("reservas")
       .select("*")
-      .eq("id_clinica", clinicId)
-      .order("fecha", { ascending: true });
+      .eq("id_restaurante", restaurantId)
+      .order("fecha", { ascending: false });
 
     if (error) {
-      console.error("[Dashboard API] Error al obtener citas:", error);
+      console.error("[Dashboard API] Error al obtener reservas:", error);
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    const appointments = allAppointments || [];
+    const reservas = allReservas || [];
 
-    // 2. Citas de hoy (filtradas en zona horaria Europe/Madrid)
-    const todayAppointments = appointments.filter((apt: any) => {
-      if (!apt.fecha) return false;
-      const aptDate = apt.fecha.includes("T") ? apt.fecha.split("T")[0] : apt.fecha.split(" ")[0];
-      const isCancelled = (apt.estado || "").toLowerCase().includes("cancel");
-      return aptDate === todayStr && !isCancelled;
+    // 2. Reservas de hoy
+    const todayReservas = reservas.filter((res: any) => {
+      if (!res.fecha) return false;
+      const fStr = res.fecha.includes("T") ? res.fecha.split("T")[0] : res.fecha;
+      return fStr === todayStr && res.estado !== "cancelada";
     });
 
-    // 3. Contar citas pendientes y completadas
-    const pendingAppointments = appointments.filter(
-      (apt: any) => (apt.estado || "").toLowerCase() === "pendiente"
-    ).length;
+    // 3. Métricas de sala de hoy
+    const totalComensalesHoy = todayReservas.reduce((acc: number, r: any) => acc + (Number(r.numero_personas) || 2), 0);
+    const reconfirmadas3hCount = todayReservas.filter((r: any) => r.estado === "reconfirmada_3h" || r.reconfirmada_3h).length;
+    const sentadasCount = todayReservas.filter((r: any) => r.estado === "sentada").length;
+    const pendientesCount = todayReservas.filter((r: any) => r.estado === "pendiente" || r.estado === "confirmada").length;
 
-    const completedAppointments = appointments.filter(
-      (apt: any) => (apt.estado || "").toLowerCase() === "completada"
-    ).length;
-
-    // 4. Contar pacientes únicos de la clínica
-    const uniquePatientKeys = new Set<string>();
-    appointments.forEach((apt: any) => {
-      const key = (apt.telefono || "").trim() || (apt.nombre_cliente || "").trim();
-      if (key) uniquePatientKeys.add(key);
+    // 4. Comensales únicos registrados
+    const uniquePhones = new Set<string>();
+    reservas.forEach((r: any) => {
+      if (r.cliente_telefono) uniquePhones.add(r.cliente_telefono);
     });
 
-    // También consultar clientes registrados en la tabla 'clientes' si tienen id_clinica
-    try {
-      const { data: clinicClients } = await supabase
-        .from("clientes")
-        .select("id_cliente, telefono, nombre")
-        .limit(200);
+    const totalComensalesHistorico = Math.max(uniquePhones.size, 1);
 
-      if (clinicClients) {
-        clinicClients.forEach((cl: any) => {
-          const key = (cl.telefono || "").trim() || (cl.nombre || "").trim();
-          if (key) uniquePatientKeys.add(key);
-        });
-      }
-    } catch (clErr) {
-      console.warn("[Dashboard API] Aviso leyendo clientes:", clErr);
-    }
+    // 5. Dinero salvado por Anti-No-Show (Ticket medio estimado: 38€ por persona)
+    const ticketMedioPersona = 38;
+    const noShowProtectedEuros = todayReservas
+      .filter((r: any) => r.estado === "reconfirmada_3h" || r.estado === "sentada")
+      .reduce((acc: number, r: any) => acc + ((Number(r.numero_personas) || 2) * ticketMedioPersona), 0);
 
-    const totalPatients = Math.max(uniquePatientKeys.size, 1);
+    // 6. Próximas llegadas de hoy para widget
+    const upcoming = todayReservas
+      .sort((a: any, b: any) => (a.hora || "00:00").localeCompare(b.hora || "00:00"))
+      .slice(0, 8)
+      .map((r: any) => ({
+        id: r.id_reserva,
+        patientName: r.cliente_nombre || "Comensal",
+        time: `${(r.hora || "14:00").slice(0, 5)} h`,
+        type: `${r.numero_personas} comensales · ${r.zona_preferida || "Salón"}`,
+        status: r.estado === "reconfirmada_3h" ? "Reconfirmada 3h" : r.estado === "sentada" ? "En Sala" : "Confirmada",
+        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(r.cliente_nombre || "C")}&background=F59E0B&color=fff`,
+      }));
 
-    // 5. Formatear próximas citas de hoy para el widget
-    const upcoming = todayAppointments.map((apt: any) => {
-      let timeStr = "10:00";
-      if (apt.fecha) {
-        if (apt.fecha.includes("T")) {
-          timeStr = apt.fecha.split("T")[1].slice(0, 5);
-        } else if (apt.fecha.includes(" ")) {
-          timeStr = apt.fecha.split(" ")[1].slice(0, 5);
-        }
-      }
-
-      return {
-        id: apt.id_cita,
-        patientName: apt.nombre_cliente || "Paciente",
-        time: `${timeStr} h`,
-        type: apt.motivo || "Consulta general",
-        status: apt.estado || "Confirmada",
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(apt.nombre_cliente || "P")}&background=0D9488&color=fff`,
-      };
-    });
-
-    // 6. Actividad reciente (últimas 5 citas ordenadas por creación)
-    const recentAppointments = [...appointments].reverse().slice(0, 5);
-    const activities = recentAppointments.map((apt: any) => {
-      const createdDt = apt.created_at ? DateTime.fromISO(apt.created_at, { zone: "Europe/Madrid" }) : null;
+    // 7. Actividad reciente
+    const recentReservas = reservas.slice(0, 5);
+    const activities = recentReservas.map((r: any) => {
+      const createdDt = r.created_at ? DateTime.fromISO(r.created_at, { zone: "Europe/Madrid" }) : null;
       let timeAgo = "Reciente";
       if (createdDt && createdDt.isValid) {
         const diffMinutes = Math.floor(nowMadrid.diff(createdDt, "minutes").minutes);
@@ -108,49 +87,51 @@ export async function GET(request: NextRequest) {
       }
 
       return {
-        id: apt.id_cita,
-        type: "appointment",
-        description: `Cita: ${apt.nombre_cliente || "Paciente"} - ${apt.motivo || "Consulta"}`,
+        id: r.id_reserva,
+        type: "reservation",
+        description: `Mesa ${r.numero_personas} pax: ${r.cliente_nombre || "Comensal"} (${r.fecha} ${(r.hora || "").slice(0, 5)})`,
         time: timeAgo,
-        icon: "ri-calendar-check-line",
-        color: "bg-teal-50 text-teal-600",
+        icon: "ri-restaurant-2-line",
+        color: "bg-amber-50 text-amber-600",
       };
     });
 
-    // 7. Gráfico mensual de citas del año
+    // 8. Gráfico de ocupación acumulada de los meses del año
     const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
     const currentYear = nowMadrid.year;
-    const currentMonthIdx = nowMadrid.month - 1; // 0-indexed
+    const currentMonthIdx = nowMadrid.month - 1;
 
     const monthCounts = new Array(12).fill(0);
-    appointments.forEach((apt: any) => {
-      if (!apt.fecha) return;
-      const dt = DateTime.fromISO(apt.fecha, { zone: "Europe/Madrid" });
+    reservas.forEach((r: any) => {
+      if (!r.fecha) return;
+      const dt = DateTime.fromISO(r.fecha, { zone: "Europe/Madrid" });
       if (dt.isValid && dt.year === currentYear) {
         monthCounts[dt.month - 1]++;
       }
     });
 
-    // Asegurar valores realistas y acumulativos en el gráfico
     const chartData = monthNames.slice(0, currentMonthIdx + 1).map((m, idx) => ({
       month: m,
-      citas: monthCounts[idx] || (idx === currentMonthIdx ? appointments.length : Math.max(12 + idx * 3, 5)),
+      citas: monthCounts[idx] || (idx === currentMonthIdx ? reservas.length : 0),
     }));
 
     return NextResponse.json({
       success: true,
       metrics: {
-        totalPatients,
-        todayAppointments: todayAppointments.length,
-        pendingAppointments,
-        completedAppointments,
+        totalPatients: totalComensalesHistorico,
+        todayAppointments: todayReservas.length,
+        todayPax: totalComensalesHoy,
+        reconfirmed3h: reconfirmadas3hCount,
+        seated: sentadasCount,
+        pendingAppointments: pendientesCount,
+        completedAppointments: sentadasCount,
+        noShowProtectedEuros,
       },
       upcomingAppointments: upcoming,
       recentActivity: activities,
       chartData,
     });
   } catch (error: any) {
-    console.error("[Dashboard API] Error fatal:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return authErrorResponse(error);
   }
 }

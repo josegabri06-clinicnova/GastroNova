@@ -18,15 +18,16 @@ export default function BlogPage() {
   const [activeCategory, setActiveCategory] = useState('Todos');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const siteUrl = 'https://clinic-nova.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://gastronova.es';
 
   useEffect(() => {
     window.scrollTo(0, 0);
 
     const blogUrl = `${siteUrl}/blog`;
-    const title = 'Blog ClinicNova | Automatización e IA para Clínicas Privadas';
-    const description = 'Artículos, guías y estrategias sobre automatización de clínicas privadas con IA, WhatsApp automatizado y gestión inteligente de citas. Aprende de los mejores.';
-    const ogImage = 'https://static.readdy.ai/image/0b264fabe3cbe6b589542eff2ec9fe25/621b1759ed850cfcc672c9512ba17789.png';
+    const title = 'Blog GastroNova | Rentabilidad, Sala e IA para Restaurantes';
+    const description =
+      'Artículos, guías y estrategias sobre automatización de restaurantes con IA, reservas por WhatsApp, lectura de albaranes y control financiero.';
+    const ogImage = `${siteUrl}/icons/icon-512x512.png`;
 
     document.title = title;
 
@@ -52,7 +53,7 @@ export default function BlogPage() {
     };
 
     setMeta('meta[name="description"]', 'name=description', description);
-    setMeta('meta[name="keywords"]', 'name=keywords', 'blog automatización clínicas, IA clínicas privadas, WhatsApp automatizado clínicas, gestión citas médicas, software clínica dental');
+    setMeta('meta[name="keywords"]', 'name=keywords', 'blog restaurantes, software hostelería IA, WhatsApp reservas restaurante, albaranes IA');
     setLink('canonical', blogUrl);
 
     // Open Graph
@@ -61,7 +62,7 @@ export default function BlogPage() {
     setMeta('meta[property="og:url"]', 'property=og:url', blogUrl);
     setMeta('meta[property="og:type"]', 'property=og:type', 'website');
     setMeta('meta[property="og:image"]', 'property=og:image', ogImage);
-    setMeta('meta[property="og:image:alt"]', 'property=og:image:alt', 'Blog ClinicNova - Automatización e IA para Clínicas');
+    setMeta('meta[property="og:image:alt"]', 'property=og:image:alt', 'Blog GastroNova - Software e IA para Restaurantes');
 
     // Twitter Card
     setMeta('meta[name="twitter:card"]', 'name=twitter:card', 'summary_large_image');
@@ -116,14 +117,14 @@ export default function BlogPage() {
         <div className="max-w-7xl mx-auto px-6 text-center">
           <div className="inline-flex items-center gap-2 bg-white/10 text-white/80 text-xs font-semibold uppercase tracking-wider px-4 py-2 rounded-full mb-6 border border-white/10">
             <i className="ri-article-line text-sm"></i>
-            Blog ClinicNova
+            Blog GastroNova
           </div>
           <h1 className="text-5xl md:text-6xl font-bold text-white mb-6 leading-tight">
-            Automatización e IA<br />
-            <span className="text-[#4A9FFF]">para clínicas privadas</span>
+            Rentabilidad e IA<br />
+            <span className="text-[#4A9FFF]">para tu restaurante</span>
           </h1>
           <p className="text-xl text-[#9CA3AF] max-w-2xl mx-auto mb-10">
-            Guías, estrategias y casos reales para directores de clínicas que quieren crecer sin aumentar personal.
+            Guías, estrategias y operativa real para hosteleros que controlan su sala, compras y margen al detalle.
           </p>
 
           {/* Search */}

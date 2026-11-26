@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createCalendarAppointment } from "@/lib/google-calendar";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-server";
 
 export async function GET(request: NextRequest) {
   try {
+    const { isSuperAdmin } = await requireAuthenticatedUser(request);
+    if (!isSuperAdmin) {
+      return NextResponse.json({ error: "Solo superadmin" }, { status: 403 });
+    }
     const eventId = await createCalendarAppointment({
       patientName: "Josega Martinez Test",
       patientPhone: "34639367930",
@@ -17,9 +22,6 @@ export async function GET(request: NextRequest) {
       calendarId: process.env.GOOGLE_CALENDAR_ID,
     });
   } catch (error: any) {
-    return NextResponse.json({
-      success: false,
-      errorMessage: error.message,
-    }, { status: 500 });
+    return authErrorResponse(error);
   }
 }

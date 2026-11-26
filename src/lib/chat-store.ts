@@ -165,19 +165,38 @@ export async function recordChatMessage({
 
     // 2. Actualizar whatsapp_conversations con client_id y phone_number_id dinámicos
     const convClientId = Number(metadata?.clientId || metadata?.client_id || 1);
-    const convPhoneId = String(metadata?.targetPhoneId || metadata?.phoneNumberId || (convClientId === 93 ? "1294530183750741" : "922866517583306"));
+    const convPhoneId = String(metadata?.targetPhoneId || metadata?.phoneNumberId || "");
 
     await supabase.from("whatsapp_conversations").upsert(
       {
+        id: cleanPhone,
         client_id: convClientId,
-        phone_number_id: convPhoneId,
-        customer_phone: cleanPhone,
+        phone: cleanPhone,
+        last_message: text.slice(0, 500),
         last_sender: sender,
         last_message_at: nowIso,
-        updated_at: nowIso,
+        target_phone_number_id: convPhoneId,
       },
-      { onConflict: "client_id,customer_phone" }
+      { onConflict: "id" }
     );
+
+    // 3. Persistir en whatsapp_messages
+    try {
+      await supabase.from("whatsapp_messages").upsert(
+        {
+          id: newMsg.id,
+          conversation_id: cleanPhone,
+          phone: cleanPhone,
+          sender,
+          text,
+          metadata: metadata || null,
+          created_at: nowIso,
+        },
+        { onConflict: "id" }
+      );
+    } catch (msgErr) {
+      // Ignorar si tabla whatsapp_messages es opcional
+    }
   } catch (err) {
     console.warn("[ChatStore] Error persistiendo mensaje en Supabase:", err);
   }
@@ -196,49 +215,73 @@ export async function getChatMessagesForPhone(phone: string): Promise<ChatMessag
   const phoneVariants = getPhoneQueryVariants(cleanPhone);
 
   try {
-    // 1. Cargar todas las sesiones que coincidan con las variantes del teléfono
-    const { data: sessions, error } = await supabase
-      .from("bot_sessions")
-      .select("patient_name, session_data, updated_at")
-      .in("patient_phone", phoneVariants)
-      .order("updated_at", { ascending: false });
-
     let messages: ChatMessage[] = [];
-    if (!error && sessions && sessions.length > 0) {
-      // Buscar la sesión que tiene mensajes o concatenar
+
+    // 1. Cargar mensajes persistidos en whatsapp_messages
+    const { data: dbMessages } = await supabase
+      .from("whatsapp_messages")
+      .select("*")
+      .in("phone", phoneVariants)
+      .order("created_at", { ascending: true });
+
+    if (dbMessages && dbMessages.length > 0) {
       const mapById = new Map<string, ChatMessage>();
-      for (const s of sessions) {
-        if (Array.isArray(s.session_data?.chat_history)) {
-          for (const m of s.session_data.chat_history) {
-            if (m && m.text) {
-              const key = m.id || `${m.created_at}_${m.text}`;
-              if (!mapById.has(key)) {
-                mapById.set(key, m);
-              }
-            }
-          }
-        }
+      for (const m of dbMessages) {
+        mapById.set(m.id, {
+          id: m.id,
+          phone: m.phone,
+          sender: m.sender as any,
+          text: m.text,
+          created_at: m.created_at,
+          metadata: m.metadata,
+        });
       }
       messages = Array.from(mapById.values());
     }
 
-    // 2. Si no hay mensajes registrados pero tiene citas, generar evento informativo de la cita
+    // 2. Si no hay mensajes en whatsapp_messages, cargar de bot_sessions
     if (messages.length === 0) {
-      const { data: citas } = await supabase
-        .from("citas_generadas_v2")
-        .select("id_cita, fecha, nombre_cliente, motivo, estado, id_trabajador, created_at")
-        .in("telefono", phoneVariants)
+      const { data: sessions, error } = await supabase
+        .from("bot_sessions")
+        .select("patient_name, session_data, updated_at")
+        .in("patient_phone", phoneVariants)
+        .order("updated_at", { ascending: false });
+
+      if (!error && sessions && sessions.length > 0) {
+        const mapById = new Map<string, ChatMessage>();
+        for (const s of sessions) {
+          if (Array.isArray(s.session_data?.chat_history)) {
+            for (const m of s.session_data.chat_history) {
+              if (m && m.text) {
+                const key = m.id || `${m.created_at}_${m.text}`;
+                if (!mapById.has(key)) {
+                  mapById.set(key, m);
+                }
+              }
+            }
+          }
+        }
+        messages = Array.from(mapById.values());
+      }
+    }
+
+    // 2. Si no hay mensajes registrados pero tiene reservas, generar evento informativo de la reserva
+    if (messages.length === 0) {
+      const { data: reservas } = await supabase
+        .from("reservas")
+        .select("id_reserva, fecha, hora, cliente_nombre, numero_personas, estado, created_at")
+        .in("cliente_telefono", phoneVariants)
         .order("fecha", { ascending: false })
         .limit(3);
 
-      if (citas && citas.length > 0) {
-        messages = citas.map((c: any) => ({
-          id: `appt-event-${c.id_cita}`,
+      if (reservas && reservas.length > 0) {
+        messages = reservas.map((r: any) => ({
+          id: `reserva-event-${r.id_reserva}`,
           phone: cleanPhone,
           sender: "bot",
-          text: `📅 Cita agendada para ${c.nombre_cliente || "el paciente"}: ${c.motivo || "Consulta"} el ${c.fecha?.split("T")[0] || c.fecha} (${c.estado || "Programada"}).`,
-          created_at: c.created_at || new Date().toISOString(),
-          metadata: { id_cita: c.id_cita },
+          text: `🍽️ Reserva para ${r.cliente_nombre || "el comensal"}: ${r.numero_personas} comensales el ${r.fecha} a las ${r.hora?.slice(0, 5) || r.hora} (${r.estado || "confirmada"}).`,
+          created_at: r.created_at || new Date().toISOString(),
+          metadata: { id_reserva: r.id_reserva },
         }));
       }
     }
@@ -253,8 +296,8 @@ export async function getChatMessagesForPhone(phone: string): Promise<ChatMessag
 }
 
 /**
- * Obtiene la lista oficial de conversaciones activas con pacientes REALES
- * Cero datos inventados o mocks. Nombres 100% reales de la clínica.
+ * Obtiene la lista oficial de conversaciones activas con comensales REALES
+ * Cero datos inventados o mocks. Nombres 100% reales del restaurante.
  */
 export async function getConversationsList(): Promise<ChatConversation[]> {
   if (!supabase) return [];
@@ -262,16 +305,16 @@ export async function getConversationsList(): Promise<ChatConversation[]> {
   const convMap = new Map<string, ChatConversation>();
 
   try {
-    // 1. Cargar pacientes registrados en clientes para matching de nombres reales
+    // 1. Cargar comensales registrados para matching de nombres reales
     const clientNameMap = new Map<string, string>();
     try {
-      const { data: dbClientes } = await supabase
-        .from("clientes")
+      const { data: dbComensales } = await supabase
+        .from("comensales")
         .select("nombre, telefono")
         .limit(300);
 
-      if (dbClientes) {
-        for (const cl of dbClientes) {
+      if (dbComensales) {
+        for (const cl of dbComensales) {
           if (!cl.telefono) continue;
           const cp = normalizeChatPhone(cl.telefono);
           if (cl.nombre && cl.nombre.trim()) {
@@ -280,45 +323,40 @@ export async function getConversationsList(): Promise<ChatConversation[]> {
         }
       }
     } catch {
-      // Ignorar fallo en clientes
+      // Ignorar fallo en comensales
     }
 
-    // 2. Cargar citas para obtener nombres y próxima cita de cada teléfono
+    // 2. Cargar reservas para obtener nombres y próxima reserva de cada teléfono
     const appointmentsMap = new Map<string, any>();
     try {
-      const { data: citas } = await supabase
-        .from("citas_generadas_v2")
-        .select("id_cita, fecha, nombre_cliente, telefono, motivo, estado, id_trabajador, created_at")
+      const { data: reservas } = await supabase
+        .from("reservas")
+        .select("id_reserva, fecha, hora, cliente_nombre, cliente_telefono, numero_personas, estado, created_at")
         .order("fecha", { ascending: false })
         .limit(300);
 
-      if (citas) {
-        for (const c of citas) {
-          if (!c.telefono) continue;
-          const cp = normalizeChatPhone(c.telefono);
+      if (reservas) {
+        for (const r of reservas) {
+          if (!r.cliente_telefono) continue;
+          const cp = normalizeChatPhone(r.cliente_telefono);
           if (!appointmentsMap.has(cp)) {
-            let fechaStr = c.fecha || "";
-            let horaStr = "10:00";
-            if (fechaStr.includes("T")) {
-              const [d, t] = fechaStr.split("T");
-              fechaStr = d;
-              horaStr = t.slice(0, 5);
-            }
+            let fechaStr = r.fecha || "";
+            let horaStr = r.hora ? r.hora.slice(0, 5) : "14:00";
             appointmentsMap.set(cp, {
-              id_cita: c.id_cita,
+              id_cita: r.id_reserva,
               fecha: fechaStr,
               hora: horaStr,
-              motivo: c.motivo || "Consulta General",
-              doctor: c.id_trabajador === 2 ? "Dr. Manuel" : "Dr. Jose",
-              estado: c.estado || "Pendiente",
-              nombre: (c.nombre_cliente || "").trim(),
-              created_at: c.created_at || new Date().toISOString(),
+              motivo: `${r.numero_personas} comensales`,
+              doctor: "Mesa Asignada",
+              estado: r.estado || "confirmada",
+              nombre: (r.cliente_nombre || "").trim(),
+              created_at: r.created_at || new Date().toISOString(),
             });
           }
         }
       }
     } catch {
-      // Ignorar fallo en citas
+      // Ignorar fallo en reservas
     }
 
     // 3. Cargar whatsapp_conversations (para takeover y estado)
@@ -330,7 +368,7 @@ export async function getConversationsList(): Promise<ChatConversation[]> {
 
       if (dbConvs) {
         for (const row of dbConvs) {
-          const cp = normalizeChatPhone(row.customer_phone);
+          const cp = normalizeChatPhone(row.phone || row.id);
           takeoverMap.set(cp, row);
         }
       }
@@ -338,97 +376,30 @@ export async function getConversationsList(): Promise<ChatConversation[]> {
       // Ignorar fallo
     }
 
-    // 4. Cargar sesiones reales de WhatsApp (bot_sessions)
-    const { data: sessions } = await supabase
-      .from("bot_sessions")
-      .select("patient_phone, patient_name, state, session_data, updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(100);
-
-    if (sessions && sessions.length > 0) {
-      for (const s of sessions) {
-        if (!s.patient_phone) continue;
-        const cleanPhone = normalizeChatPhone(s.patient_phone);
-        if (!cleanPhone) continue;
-
-        if (convMap.has(cleanPhone)) continue;
-
-        const appt = appointmentsMap.get(cleanPhone);
-        const takeoverRow = takeoverMap.get(cleanPhone);
-
-        // Resolución estricta del nombre real:
-        // 1. Nombre en clientes
-        // 2. Nombre en bot_sessions (nombre real de su perfil WhatsApp)
-        // 3. Nombre en la cita
-        // 4. Formato limpio de teléfono como fallback (NUNCA un nombre inventado)
-        let resolvedName =
-          clientNameMap.get(cleanPhone) ||
-          (s.patient_name && s.patient_name.trim() ? s.patient_name.trim() : null) ||
-          (appt?.nombre && appt.nombre.trim() ? appt.nombre.trim() : null) ||
-          formatPhoneDisplay(cleanPhone);
-
-        if (resolvedName.toLowerCase() === "paciente" || resolvedName.startsWith("Paciente +")) {
-          resolvedName = formatPhoneDisplay(cleanPhone);
-        }
-
-        // Último mensaje
-        const history: ChatMessage[] = Array.isArray(s.session_data?.chat_history)
-          ? s.session_data.chat_history
-          : [];
-        let lastMsg = "Conversación iniciada en WhatsApp";
-        let lastSender: "patient" | "bot" | "human_agent" = "patient";
-        let lastTime = s.updated_at || new Date().toISOString();
-
-        if (history.length > 0) {
-          const latest = history[history.length - 1];
-          lastMsg = latest.text;
-          lastSender = latest.sender;
-          lastTime = latest.created_at || lastTime;
-        } else if (appt) {
-          lastMsg = `Cita: ${appt.motivo} (${appt.fecha})`;
-          lastSender = "bot";
-        }
-
-        convMap.set(cleanPhone, {
-          id: `conv-${cleanPhone}`,
-          phone: cleanPhone,
-          patient_name: resolvedName,
-          last_message: lastMsg,
-          last_sender: (takeoverRow?.last_sender as any) || lastSender,
-          last_message_at: takeoverRow?.last_message_at || lastTime,
-          human_takeover: Boolean(takeoverRow?.human_takeover),
-          human_takeover_until: takeoverRow?.human_takeover_until || null,
-          unread_count: lastSender === "patient" ? 1 : 0,
-          next_appointment: appt || null,
-        });
-      }
-    }
-
-    // 5. Incluir cualquier conversación de whatsapp_conversations
+    // 4. Incluir conversaciones de whatsapp_conversations
     for (const [cp, row] of takeoverMap.entries()) {
-      if (!convMap.has(cp)) {
-        const appt = appointmentsMap.get(cp);
-        const resolvedName =
-          clientNameMap.get(cp) ||
-          (appt?.nombre && appt.nombre.trim() ? appt.nombre.trim() : null) ||
-          formatPhoneDisplay(cp);
+      const appt = appointmentsMap.get(cp);
+      const resolvedName =
+        clientNameMap.get(cp) ||
+        (row.patient_name && row.patient_name.trim() ? row.patient_name.trim() : null) ||
+        (appt?.nombre && appt.nombre.trim() ? appt.nombre.trim() : null) ||
+        formatPhoneDisplay(cp);
 
-        convMap.set(cp, {
-          id: `conv-${cp}`,
-          phone: cp,
-          patient_name: resolvedName,
-          last_message: row.last_sender === "bot" ? "🤖 Bot respondió" : "Mensaje de WhatsApp",
-          last_sender: (row.last_sender as any) || "patient",
-          last_message_at: row.last_message_at || row.updated_at || new Date().toISOString(),
-          human_takeover: Boolean(row.human_takeover),
-          human_takeover_until: row.human_takeover_until || null,
-          unread_count: row.last_sender === "patient" ? 1 : 0,
-          next_appointment: appt || null,
-        });
-      }
+      convMap.set(cp, {
+        id: `conv-${cp}`,
+        phone: cp,
+        patient_name: resolvedName,
+        last_message: row.last_message || (row.last_sender === "bot" ? "🤖 Bot de GastroNova" : "Mensaje de WhatsApp"),
+        last_sender: (row.last_sender as any) || "patient",
+        last_message_at: row.last_message_at || row.created_at || new Date().toISOString(),
+        human_takeover: Boolean(row.human_takeover),
+        human_takeover_until: row.human_takeover_until || null,
+        unread_count: row.unread_count || 0,
+        next_appointment: appt || null,
+      });
     }
 
-    // 6. Incluir pacientes de citas_generadas_v2 para que nunca falte un paciente con cita en la clínica
+    // 5. Incluir comensales con reservas para que nunca falte un comensal en la plataforma
     for (const [cp, appt] of appointmentsMap.entries()) {
       if (!convMap.has(cp)) {
         const resolvedName =
@@ -440,7 +411,7 @@ export async function getConversationsList(): Promise<ChatConversation[]> {
           id: `conv-${cp}`,
           phone: cp,
           patient_name: resolvedName,
-          last_message: `📅 Cita agendada: ${appt.motivo} (${appt.fecha})`,
+          last_message: `🍽️ Reserva: ${appt.motivo} (${appt.fecha} ${appt.hora})`,
           last_sender: "bot",
           last_message_at: appt.created_at || new Date().toISOString(),
           human_takeover: false,
@@ -477,14 +448,14 @@ export async function toggleChatTakeover(
     try {
       await supabase.from("whatsapp_conversations").upsert(
         {
+          id: cleanPhone,
           client_id: 1,
-          phone_number_id: process.env.META_WA_PHONE_NUMBER_ID || "922866517583306",
-          customer_phone: cleanPhone,
+          phone: cleanPhone,
+          target_phone_number_id: process.env.META_WA_PHONE_NUMBER_ID || "",
           human_takeover: active,
           human_takeover_until: takeoverUntil,
-          updated_at: new Date().toISOString(),
         },
-        { onConflict: "client_id,customer_phone" }
+        { onConflict: "id" }
       );
     } catch (err) {
       console.warn("[ChatStore] Error actualizando takeover en DB:", err);

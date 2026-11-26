@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 export default function FinalCTA() {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -30,50 +32,57 @@ export default function FinalCTA() {
   };
 
   return (
-    <section id="contact" className="py-28 md:py-40 bg-[#000000] text-white border-t border-white/[0.08] relative overflow-hidden">
-      {/* Subtle bottom ambient glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-t from-blue-600/10 via-sky-500/5 to-transparent blur-[140px] pointer-events-none" />
-
-      <div className="max-w-4xl mx-auto px-6 relative z-10 text-center">
-        <span className="text-xs uppercase tracking-[0.2em] text-neutral-500 font-mono mb-4 block">
-          Puesta en Marcha
-        </span>
-        <h2 className="text-4xl sm:text-6xl md:text-7xl font-semibold tracking-[-0.035em] text-white leading-[1.06] mb-6">
-          El futuro de tu consulta empieza hoy.
-        </h2>
-        <p className="text-lg sm:text-xl text-neutral-400 font-normal leading-relaxed max-w-2xl mx-auto mb-16">
-          Solicita una demostración en vivo de 15 minutos. Verás el asistente interactuando en tiempo real con una agenda clínica.
-        </p>
+    <section id="contacto" className="py-20 sm:py-28 bg-[#FBFBFA] border-t border-[#E5E7EB]">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-10">
+          <p className="text-xs font-semibold tracking-wider uppercase text-[#183B6B] mb-2">
+            Puesta en marcha
+          </p>
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-[#18181B] leading-tight">
+            Comienza a gestionar tu sala sin peajes.
+          </h2>
+          <p className="text-sm sm:text-base text-[#52525B] mt-3 leading-relaxed max-w-xl mx-auto">
+            Déjanos tus datos de contacto y te mostraremos una demostración adaptada a los turnos y mesas de tu local.
+          </p>
+        </div>
 
         {submitted ? (
-          <div className="max-w-xl mx-auto p-8 rounded-3xl bg-neutral-950/80 border border-emerald-500/30 backdrop-blur-2xl text-center">
-            <span className="text-3xl block mb-2">✓</span>
-            <h3 className="text-xl font-medium text-white mb-2">Solicitud recibida con éxito</h3>
-            <p className="text-sm text-neutral-400">
-              Nos pondremos en contacto contigo en las próximas horas laborables para coordinar la demostración personalizada.
+          <div className="bg-white rounded-xl border border-[#E5E7EB] p-8 text-center shadow-xs">
+            <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl mx-auto mb-3">
+              <i className="ri-check-line"></i>
+            </div>
+            <h3 className="text-lg font-semibold text-[#18181B] mb-1">Solicitud recibida</h3>
+            <p className="text-sm text-[#52525B] mb-6">
+              Nos pondremos en contacto contigo en breve para preparar la demostración.
             </p>
+            <button
+              onClick={() => navigate('/admin/sala')}
+              className="px-5 py-2 rounded-lg bg-[#183B6B] text-white font-medium text-xs cursor-pointer"
+            >
+              Explorar plano de sala
+            </button>
           </div>
         ) : (
-          <div className="max-w-2xl mx-auto bg-neutral-950/70 border border-white/[0.08] rounded-[32px] p-8 sm:p-12 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.8)]">
-            <form onSubmit={handleSubmit} className="space-y-4 text-left">
+          <div className="bg-white rounded-xl border border-[#E5E7EB] p-6 sm:p-10 shadow-xs">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-mono text-neutral-400 uppercase tracking-wider mb-2">
-                    Nombre o Clínica
+                  <label className="block text-xs font-medium text-[#18181B] mb-1.5">
+                    Nombre del restaurante
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Ej. Clínica Dental Sonrisa"
+                    placeholder="Ej. Restaurante Gran Vía"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full bg-white/[0.03] border border-white/[0.08] focus:border-white/30 rounded-2xl px-4 py-3 text-sm text-white placeholder-neutral-600 focus:outline-none transition-all"
+                    className="w-full bg-[#FBFBFA] border border-[#E5E7EB] rounded-lg px-3.5 py-2.5 text-sm text-[#18181B] placeholder-[#A1A1AA] focus:bg-white focus:outline-none focus:border-[#183B6B] transition-all"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-neutral-400 uppercase tracking-wider mb-2">
-                    Teléfono / WhatsApp
+                  <label className="block text-xs font-medium text-[#18181B] mb-1.5">
+                    Teléfono o WhatsApp
                   </label>
                   <input
                     type="tel"
@@ -81,38 +90,41 @@ export default function FinalCTA() {
                     placeholder="+34 600 000 000"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full bg-white/[0.03] border border-white/[0.08] focus:border-white/30 rounded-2xl px-4 py-3 text-sm text-white placeholder-neutral-600 focus:outline-none transition-all"
+                    className="w-full bg-[#FBFBFA] border border-[#E5E7EB] rounded-lg px-3.5 py-2.5 text-sm text-[#18181B] placeholder-[#A1A1AA] focus:bg-white focus:outline-none focus:border-[#183B6B] transition-all"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-neutral-400 uppercase tracking-wider mb-2">
-                  Correo Electrónico
+                <label className="block text-xs font-medium text-[#18181B] mb-1.5">
+                  Correo electrónico
                 </label>
                 <input
                   type="email"
                   required
-                  placeholder="contacto@clinicasonrisa.es"
+                  placeholder="gerencia@restaurante.es"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full bg-white/[0.03] border border-white/[0.08] focus:border-white/30 rounded-2xl px-4 py-3 text-sm text-white placeholder-neutral-600 focus:outline-none transition-all"
+                  className="w-full bg-[#FBFBFA] border border-[#E5E7EB] rounded-lg px-3.5 py-2.5 text-sm text-[#18181B] placeholder-[#A1A1AA] focus:bg-white focus:outline-none focus:border-[#183B6B] transition-all"
                 />
               </div>
 
-              <div className="pt-4">
+              <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-4 rounded-full bg-white hover:bg-neutral-200 text-black font-medium text-sm transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                  className="w-full sm:flex-1 py-2.5 sm:py-3 rounded-lg bg-[#183B6B] hover:bg-[#122D52] text-white font-medium text-sm transition-all shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmitting ? 'Enviando solicitud...' : 'Solicitar demostración gratuita'}
+                  {isSubmitting ? 'Enviando...' : 'Solicitar una demo'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/sala')}
+                  className="w-full sm:w-auto px-5 py-2.5 sm:py-3 rounded-lg bg-white hover:bg-[#F4F5F7] text-[#18181B] border border-[#E5E7EB] font-medium text-sm transition-all cursor-pointer"
+                >
+                  Ver plataforma en vivo
                 </button>
               </div>
-
-              <p className="text-[11px] text-center text-neutral-500 pt-2">
-                Sin compromiso. Respetamos tu privacidad y cumplimos con el RGPD.
-              </p>
             </form>
           </div>
         )}

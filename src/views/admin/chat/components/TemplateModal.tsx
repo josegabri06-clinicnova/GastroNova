@@ -24,92 +24,92 @@ interface TemplateOption {
 
 export const TEMPLATE_OPTIONS: TemplateOption[] = [
   {
-    id: 'booking',
-    title: 'Flow Coger Cita',
-    badge: 'Flow Nativo Meta',
-    category: 'flows',
-    description: 'Abre el formulario oficial en WhatsApp para seleccionar doctor, fecha y hora sin salir del chat.',
-    icon: 'ri-calendar-event-fill',
-    color: 'emerald',
-    metaTemplateName: 'coger_cita_dentok2',
-    interactiveFeature: 'Botón nativo [Reservar Cita] con Flow ID 907815084924286',
-  },
-  {
     id: 'reminder_24h',
-    title: 'Recordatorio 24h con Botones',
+    title: 'Reconfirmación Anti-No-Show (3h)',
     badge: 'Botones Interactivos',
     category: 'appointments',
-    description: 'Recordatorio oficial enviado 24h antes con botones directos para confirmar asistencia o modificar.',
+    description: 'Enviada automáticamente 3 horas antes del servicio con botones directos para confirmar asistencia o liberar mesa.',
     icon: 'ri-alarm-warning-fill',
     color: 'amber',
-    metaTemplateName: 'recordatorio_24h_confirmar',
-    interactiveFeature: 'Botones [Confirmar Asistencia] y [Modificar Cita]',
+    metaTemplateName: 'reconfirmacion_mesa_3h',
+    interactiveFeature: 'Botones [Sí, confirmamos] y [Liberar mesa]',
   },
   {
     id: 'confirmation',
-    title: 'Confirmación Oficial de Cita',
+    title: 'Confirmación Reserva de Mesa',
     badge: 'Plantilla Oficial',
     category: 'appointments',
-    description: 'Notificación oficial de cita confirmada con todos los detalles de fecha, hora y tratamiento.',
+    description: 'Notificación oficial de mesa reservada con número de comensales, fecha, hora y zona asignada.',
     icon: 'ri-checkbox-circle-fill',
     color: 'emerald',
-    metaTemplateName: 'confirmacion_cita',
-    interactiveFeature: 'Confirmación oficial con resumen de reserva',
+    metaTemplateName: 'reserva_mesa_confirmacion',
+    interactiveFeature: 'Resumen completo de reserva oficial',
+  },
+  {
+    id: 'booking',
+    title: 'Bienvenida & Carta Gastronómica',
+    badge: 'Carta Interactiva',
+    category: 'flows',
+    description: 'Presenta la carta de temporada del restaurante y permite reservar mesa sin salir de WhatsApp.',
+    icon: 'ri-restaurant-2-fill',
+    color: 'emerald',
+    metaTemplateName: 'bienvenida_carta_reservas',
+    interactiveFeature: 'Botones [Reservar Mesa] y [Ver Carta / Menú]',
   },
   {
     id: 'modification',
-    title: 'Modificación de Cita (Flow)',
-    badge: 'Flow Gestión',
+    title: 'Modificación de Reserva',
+    badge: 'Gestión Sala',
     category: 'appointments',
-    description: 'Notifica el cambio de fecha/hora e incluye botón nativo Flow para autogestión directa.',
+    description: 'Notifica cambios de fecha, turno, hora o número de comensales acordados con sala.',
     icon: 'ri-repeat-line',
     color: 'sky',
-    metaTemplateName: 'modificacion_cita_flow',
-    interactiveFeature: 'Botón Flow [Gestionar Cita]',
+    metaTemplateName: 'modificacion_reserva_mesa',
+    interactiveFeature: 'Actualización automática en plano de sala',
   },
   {
     id: 'cancellation',
-    title: 'Cancelación con Reagendado',
-    badge: 'Flow Reagendar',
+    title: 'Cancelación y Liberación',
+    badge: 'Liberar Mesa',
     category: 'appointments',
-    description: 'Confirma la anulación de la cita y ofrece botón nativo Flow para reagendar en 1 solo clic.',
+    description: 'Confirma la anulación de la reserva y libera la mesa física de inmediato en el plano 2.5D.',
     icon: 'ri-close-circle-fill',
     color: 'rose',
-    metaTemplateName: 'cancelacion_cita_flow',
-    interactiveFeature: 'Botón nativo [Reservar Cita] para recuperar al paciente',
+    metaTemplateName: 'cancelacion_reserva_mesa',
+    interactiveFeature: 'Liberación de mesa en tiempo real',
   },
   {
     id: 'slot_recovery',
-    title: 'Hueco Libre / Adelanto Cita',
-    badge: 'Anti-Huecos IA',
+    title: 'Mesa Liberada de Última Hora',
+    badge: 'Lista de Espera',
     category: 'retention',
-    description: 'Ofrece a pacientes con citas lejanas un hueco que se ha liberado antes por cancelación.',
+    description: 'Ofrece a comensales en lista de espera una mesa que se acaba de liberar por cancelación.',
     icon: 'ri-flashlight-fill',
     color: 'purple',
-    metaTemplateName: 'adelanto_cita_prioritaria',
-    interactiveFeature: 'Botones [Sí, adelantar cita] y [Mantener mi cita]',
+    metaTemplateName: 'adelanto_mesa_prioritaria',
+    interactiveFeature: 'Botones [Aceptar mesa] y [Mantener búsqueda]',
   },
   {
     id: 'review',
     title: 'Solicitud Reseña Google',
     badge: 'Reputación 5★',
     category: 'retention',
-    description: 'Solicita valoración tras la visita con enlace directo al perfil de Google Reviews de la clínica.',
+    description: 'Solicita valoración tras el servicio con enlace directo a la ficha del restaurante en Google Maps.',
     icon: 'ri-star-fill',
     color: 'amber',
-    metaTemplateName: 'resena_google_post_visita',
-    interactiveFeature: 'Botón URL directo a Google Reviews',
+    metaTemplateName: 'resena_google_restaurante',
+    interactiveFeature: 'Botón directo a Google Reviews',
   },
   {
     id: 'manage',
-    title: 'Flow Gestionar / Reagendar',
-    badge: 'Flow Interactivo',
+    title: 'Mis Reservas Activas',
+    badge: 'Autogestión',
     category: 'flows',
-    description: 'Envía el menú oficial de autogestión para que el paciente consulte o cambie sus citas.',
+    description: 'Envía al comensal sus mesas activas para que pueda consultar o reconfirmar.',
     icon: 'ri-tools-fill',
     color: 'blue',
-    metaTemplateName: 'modificar_cita_dentok_solcitud',
-    interactiveFeature: 'Botón nativo [Gestionar Cita]',
+    metaTemplateName: 'mis_reservas_comensal',
+    interactiveFeature: 'Botón nativo [Ver Mis Reservas]',
   },
 ];
 
@@ -223,14 +223,14 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              👋 ¡Hola! Te compartimos el enlace oficial para reservar tu cita en <b>Clínica ClinicNova</b>.
+              👋 ¡Hola! Te compartimos el enlace oficial para reservar tu mesa en <b>Restaurante Piloto Madrid</b>.
             </p>
             <p className="text-slate-600 text-xs">
-              Horario: L-V 08:00-14:00 / 16:00-21:00
+              Horario: Comidas 13:30-16:30 / Cenas 20:30-23:30
             </p>
             <div className="pt-2 border-t border-slate-200 mt-2">
               <div className="w-full py-1.5 px-3 bg-emerald-50 text-emerald-700 text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 border border-emerald-200">
-                <i className="ri-calendar-check-fill"></i> Reservar Cita
+                <i className="ri-restaurant-2-fill"></i> Reservar Mesa
               </div>
             </div>
           </div>
@@ -240,22 +240,22 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              Hola <b>{formName || 'Paciente'}</b>, te recordamos tu cita programada para mañana en <b>Clínica ClinicNova</b>:
+              Hola <b>{formName || 'Comensal'}</b>, te recordamos tu reserva de mesa programada para hoy en <b>Restaurante Piloto Madrid</b>:
             </p>
             <div className="bg-slate-50 p-2 rounded-lg border border-slate-100 text-xs space-y-1">
-              <div>📅 <b>Fecha:</b> {formDate || 'Mañana'}</div>
-              <div>⏰ <b>Hora:</b> {formTime || '10:00'} h</div>
-              <div>👨‍⚕️ <b>Especialista:</b> {formDoctor || 'Dr. Jose'}</div>
+              <div>📅 <b>Fecha:</b> {formDate || 'Hoy'}</div>
+              <div>⏰ <b>Hora:</b> {formTime || '21:30'} h</div>
+              <div>🍽️ <b>Mesa:</b> {formDoctor || 'Mesa 4 pax (Sala)'}</div>
             </div>
             <p className="text-slate-600 text-xs">
-              Por favor, pulsa el botón abajo para confirmar tu asistencia a la consulta. ¡Te esperamos!
+              Protocolo Anti-No-Show: Por favor, confirma tu asistencia para mantener la mesa reservada. ¡Os esperamos!
             </p>
             <div className="pt-2 border-t border-slate-200 mt-2 space-y-1.5">
               <div className="w-full py-1.5 px-3 bg-emerald-600 text-white text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
-                <i className="ri-check-line"></i> Confirmar Asistencia
+                <i className="ri-check-line"></i> Confirmar Mesa (3h)
               </div>
               <div className="w-full py-1.5 px-3 bg-slate-100 text-slate-700 text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-200">
-                <i className="ri-edit-line"></i> Modificar Cita
+                <i className="ri-close-circle-line"></i> Liberar Mesa
               </div>
             </div>
           </div>
@@ -265,15 +265,15 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              ¡Hola <b>{formName || 'Paciente'}</b>! 👋 Te confirmamos que tu cita en <b>Clínica ClinicNova</b> ha sido agendada con éxito:
+              ¡Hola <b>{formName || 'Comensal'}</b>! 👋 Te confirmamos que tu reserva en <b>Restaurante Piloto Madrid</b> ha sido confirmada con éxito:
             </p>
             <div className="bg-emerald-50/60 p-2 rounded-lg border border-emerald-100 text-xs space-y-1">
               <div>📅 <b>Fecha:</b> {formDate || 'Día programado'}</div>
-              <div>⏰ <b>Hora:</b> {formTime || '10:00'}</div>
-              <div>👨‍⚕️ <b>Consulta:</b> {formService || 'Consulta General'}</div>
+              <div>⏰ <b>Hora:</b> {formTime || '21:30'} h</div>
+              <div>🍽️ <b>Zona:</b> {formService || 'Sala Principal'}</div>
             </div>
             <p className="text-slate-600 text-xs">
-              📍 Te esperamos en nuestra clínica. Si necesitas modificarla o tienes alguna duda, puedes responder directamente a este WhatsApp.
+              📍 Gran Vía, 42. Si tienes algún cambio de comensales o alérgenos, puedes responder directamente a este WhatsApp.
             </p>
           </div>
         );
@@ -282,19 +282,19 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              ¡Hola <b>{formName || 'Paciente'}</b>! 🔄 Tu cita en <b>Clínica ClinicNova</b> ha sido modificada con éxito:
+              ¡Hola <b>{formName || 'Comensal'}</b>! 🔄 Tu reserva en <b>Restaurante Piloto Madrid</b> ha sido modificada con éxito:
             </p>
             <div className="bg-sky-50/70 p-2 rounded-lg border border-sky-100 text-xs space-y-1">
               <div>📅 <b>Nueva Fecha:</b> {formDate || 'Nueva fecha'}</div>
-              <div>⏰ <b>Nueva Hora:</b> {formTime || '10:00'}</div>
-              <div>👨‍⚕️ <b>Consulta:</b> {formService || 'Tratamiento'}</div>
+              <div>⏰ <b>Nueva Hora:</b> {formTime || '21:30'} h</div>
+              <div>🍽️ <b>Zona:</b> {formService || 'Sala / Terraza'}</div>
             </div>
             <p className="text-slate-600 text-xs">
-              Tu agenda ha sido actualizada en nuestro sistema. Si necesitas realizar cualquier otro cambio, pulsa el botón abajo 👇
+              Tu reserva ha sido actualizada en nuestro plano de sala. Si necesitas otro cambio, pulsa abajo 👇
             </p>
             <div className="pt-2 border-t border-slate-200 mt-2">
               <div className="w-full py-1.5 px-3 bg-sky-50 text-sky-700 text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 border border-sky-200">
-                <i className="ri-repeat-line"></i> Gestionar Cita
+                <i className="ri-repeat-line"></i> Gestionar Reserva
               </div>
             </div>
           </div>
@@ -304,14 +304,14 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              ¡Hola <b>{formName || 'Paciente'}</b>! ❌ Te confirmamos que tu cita del <b>{formDate || 'día programado'}</b> a las <b>{formTime || '10:00'}</b> en <b>Clínica ClinicNova</b> ha sido cancelada correctamente.
+              ¡Hola <b>{formName || 'Comensal'}</b>! ❌ Te confirmamos que tu reserva del <b>{formDate || 'día programado'}</b> a las <b>{formTime || '21:30'}</b> en <b>Restaurante Piloto Madrid</b> ha sido cancelada correctamente.
             </p>
             <p className="text-slate-600 text-xs">
-              Si deseas reagendarla para otro día, pulsa el botón de abajo para reservar tu nuevo turno en un instante 👇
+              La mesa ha sido liberada. Si deseas reservar para otro día, pulsa el botón de abajo 👇
             </p>
             <div className="pt-2 border-t border-slate-200 mt-2">
               <div className="w-full py-1.5 px-3 bg-emerald-600 text-white text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
-                <i className="ri-calendar-event-fill"></i> Reservar Cita
+                <i className="ri-calendar-event-fill"></i> Reservar Nueva Fecha
               </div>
             </div>
           </div>
@@ -321,17 +321,17 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              ¡Hola <b>{formName || 'Paciente'}</b>! ⚡ Tenemos un hueco disponible anticipado en <b>Clínica ClinicNova</b> con <b>{formDoctor || 'el especialista'}</b> el <b>{formNewDate || 'Nueva fecha'}</b> a las <b>{formNewTime || '11:00'}</b>.
+              ¡Hola <b>{formName || 'Comensal'}</b>! ⚡ Se ha liberado una mesa en <b>Restaurante Piloto Madrid</b> para el <b>{formNewDate || 'Hoy'}</b> en el turno de las <b>{formNewTime || '21:30'}</b> h.
             </p>
             <p className="text-slate-600 text-xs">
-              ¿Deseas adelantar tu cita programada?
+              ¿Deseas quedarte con esta mesa liberada?
             </p>
             <div className="pt-2 border-t border-slate-200 mt-2 space-y-1.5">
               <div className="w-full py-1.5 px-3 bg-purple-600 text-white text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
-                <i className="ri-flashlight-line"></i> Sí, adelantar cita
+                <i className="ri-flashlight-line"></i> Sí, confirmar esta mesa
               </div>
               <div className="w-full py-1.5 px-3 bg-slate-100 text-slate-700 text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-200">
-                Mantener mi cita actual
+                No, mantener en lista
               </div>
             </div>
           </div>
@@ -341,14 +341,14 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              ⭐ ¡Hola <b>{formName || 'Paciente'}</b>! Gracias por visitarnos en <b>Clínica ClinicNova</b>.
+              ⭐ ¡Hola <b>{formName || 'Comensal'}</b>! Gracias por visitarnos en <b>Restaurante Piloto Madrid</b>.
             </p>
             <p className="text-slate-600 text-xs">
-              ¿Nos dejarías una valoración rápida en Google? Tu opinión ayuda muchísimo a otros pacientes:
+              ¿Cómo fue tu experiencia gastronómica? Tu valoración en Google nos ayuda muchísimo:
             </p>
             <div className="pt-2 border-t border-slate-200 mt-2">
               <div className="w-full py-1.5 px-3 bg-amber-500 text-white text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs">
-                <i className="ri-google-fill"></i> Dejar mi reseña en Google
+                <i className="ri-google-fill"></i> Dejar reseña en Google
               </div>
             </div>
           </div>
@@ -358,11 +358,11 @@ export default function TemplateModal({
         return (
           <div className="space-y-2">
             <p className="text-slate-800">
-              Gestiona aquí tu cita con <b>Clínica ClinicNova</b> de forma inmediata 👇
+              Gestiona aquí tu reserva en <b>Restaurante Piloto Madrid</b> de forma inmediata 👇
             </p>
             <div className="pt-2 border-t border-slate-200 mt-2">
               <div className="w-full py-1.5 px-3 bg-sky-50 text-sky-700 text-center rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 border border-sky-200">
-                <i className="ri-repeat-line"></i> Gestionar Cita
+                <i className="ri-repeat-line"></i> Gestionar Reserva
               </div>
             </div>
           </div>
@@ -374,25 +374,22 @@ export default function TemplateModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="relative w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-[#E5E7EB] overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header Modal */}
-        <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white flex items-center justify-between flex-shrink-0">
+        <div className="px-5 py-4 bg-white border-b border-[#E5E7EB] text-[#18181B] flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 text-xl shadow-xs">
-              <i className="ri-whatsapp-line"></i>
+            <div className="w-9 h-9 rounded-lg bg-[#EEF2F9] text-[#183B6B] flex items-center justify-center text-lg">
+              <i className="ri-mail-send-line"></i>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  Lanzador de Plantillas & Flows Meta
+                <h3 className="text-base font-semibold text-[#18181B] tracking-tight">
+                  Plantillas oficiales de WhatsApp
                 </h3>
-                <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                  <i className="ri-shield-check-fill text-emerald-400"></i> Homologadas
-                </span>
               </div>
-              <p className="text-xs text-slate-300">
-                Para: <b className="text-white">{patientName}</b> ({patientPhone}) · Bypass ventana 24h
+              <p className="text-xs text-[#71717A]">
+                Para: <span className="font-semibold text-[#18181B]">{patientName}</span> ({patientPhone})
               </p>
             </div>
           </div>
@@ -400,24 +397,24 @@ export default function TemplateModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
+            className="w-8 h-8 rounded-lg text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F5F7] flex items-center justify-center transition-all cursor-pointer"
           >
             <i className="ri-close-line text-lg"></i>
           </button>
         </div>
 
         {/* Categories Bar */}
-        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto scrollbar-none flex-shrink-0">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
+        <div className="px-5 py-2.5 bg-[#FBFBFA] border-b border-[#E5E7EB] flex items-center gap-2 overflow-x-auto scrollbar-none flex-shrink-0">
+          <span className="text-xs font-medium text-[#71717A] mr-1 hidden sm:inline">
             Filtrar:
           </span>
           <button
             type="button"
             onClick={() => setActiveCategory('all')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
               activeCategory === 'all'
-                ? 'bg-slate-900 text-white shadow-2xs'
-                : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                ? 'bg-[#183B6B] text-white'
+                : 'bg-white text-[#52525B] hover:bg-[#E5E7EB] border border-[#E5E7EB]'
             }`}
           >
             Todas ({TEMPLATE_OPTIONS.length})
@@ -425,35 +422,35 @@ export default function TemplateModal({
           <button
             type="button"
             onClick={() => setActiveCategory('appointments')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
               activeCategory === 'appointments'
-                ? 'bg-amber-600 text-white shadow-2xs'
-                : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                ? 'bg-[#183B6B] text-white'
+                : 'bg-white text-[#52525B] hover:bg-[#E5E7EB] border border-[#E5E7EB]'
             }`}
           >
-            <i className="ri-calendar-check-line"></i> Recordatorios & Citas
+            <i className="ri-calendar-check-line"></i> Confirmación y llegada
           </button>
           <button
             type="button"
             onClick={() => setActiveCategory('flows')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
               activeCategory === 'flows'
-                ? 'bg-emerald-600 text-white shadow-2xs'
-                : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                ? 'bg-[#183B6B] text-white'
+                : 'bg-white text-[#52525B] hover:bg-[#E5E7EB] border border-[#E5E7EB]'
             }`}
           >
-            <i className="ri-apps-2-fill"></i> Flows Interactivos
+            <i className="ri-apps-2-fill"></i> Reserva interactiva
           </button>
           <button
             type="button"
             onClick={() => setActiveCategory('retention')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
               activeCategory === 'retention'
-                ? 'bg-purple-600 text-white shadow-2xs'
-                : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                ? 'bg-[#183B6B] text-white'
+                : 'bg-white text-[#52525B] hover:bg-[#E5E7EB] border border-[#E5E7EB]'
             }`}
           >
-            <i className="ri-flashlight-line"></i> Anti-Huecos & Reseñas
+            <i className="ri-flashlight-line"></i> Mesas liberadas
           </button>
         </div>
 
@@ -462,8 +459,8 @@ export default function TemplateModal({
           {/* Columna Izquierda: Grid de Selección + Formulario */}
           <div className="lg:col-span-7 space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                1. Selecciona la Plantilla o Flow Oficial:
+              <label className="block text-xs font-semibold text-[#18181B] uppercase tracking-wider mb-2">
+                1. Selecciona la plantilla:
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {filteredTemplates.map((t) => {
@@ -473,32 +470,32 @@ export default function TemplateModal({
                       key={t.id}
                       type="button"
                       onClick={() => setSelectedType(t.id)}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
+                      className={`p-3 rounded-lg border text-left transition-all cursor-pointer relative ${
                         isSelected
-                          ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-500/20 shadow-xs'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
+                          ? 'border-[#183B6B] bg-[#EEF2F9]/40 ring-1 ring-[#183B6B]'
+                          : 'border-[#E5E7EB] bg-white hover:border-[#D1D5DB] hover:bg-[#FBFBFA]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2 mb-1">
                         <div className="flex items-center gap-2">
                           <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm ${
+                            className={`w-7 h-7 rounded-md flex items-center justify-center text-xs ${
                               isSelected
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-slate-100 text-slate-600'
+                                ? 'bg-[#183B6B] text-white'
+                                : 'bg-[#F4F5F7] text-[#52525B]'
                             }`}
                           >
                             <i className={t.icon}></i>
                           </div>
-                          <span className="text-xs font-bold text-slate-900 leading-tight">
+                          <span className="text-xs font-semibold text-[#18181B] leading-tight">
                             {t.title}
                           </span>
                         </div>
                         {isSelected && (
-                          <i className="ri-checkbox-circle-fill text-emerald-600 text-base"></i>
+                          <i className="ri-checkbox-circle-fill text-[#183B6B] text-sm"></i>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-snug">
+                      <p className="text-xs text-[#71717A] line-clamp-2 mt-1 leading-snug">
                         {t.description}
                       </p>
                     </button>
@@ -639,42 +636,34 @@ export default function TemplateModal({
               3. Vista Previa en WhatsApp del Paciente:
             </label>
 
-            <div className="flex-1 bg-slate-100 rounded-2xl p-3 border border-slate-200 flex flex-col justify-between"
-              style={{
-                backgroundImage: 'radial-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 0)',
-                backgroundSize: '16px 16px',
-              }}
-            >
+            <div className="flex-1 bg-[#FBFBFA] rounded-xl p-4 border border-[#E5E7EB] flex flex-col justify-between">
               {/* WhatsApp Message Bubble */}
-              <div className="max-w-[95%] bg-white rounded-2xl rounded-tl-xs p-3.5 shadow-sm border border-slate-200/80 text-xs text-slate-800 space-y-2 relative">
-                <div className="flex items-center justify-between text-[10px] text-emerald-700 font-bold pb-1 border-b border-slate-100">
+              <div className="max-w-[95%] bg-white rounded-xl rounded-tl-xs p-4 border border-[#E5E7EB] text-xs text-[#18181B] space-y-2 relative">
+                <div className="flex items-center justify-between text-[11px] text-[#183B6B] font-medium pb-1.5 border-b border-[#F4F5F7]">
                   <span className="flex items-center gap-1">
-                    <i className="ri-shield-check-fill text-emerald-600"></i> Mensaje Oficial Verificado
+                    <i className="ri-shield-check-line text-emerald-600"></i> Mensaje oficial verificado
                   </span>
-                  <span className="text-slate-400 font-mono">Meta WABA</span>
+                  <span className="text-[#A1A1AA] font-mono text-[10px]">WhatsApp</span>
                 </div>
 
                 {renderPreview()}
 
-                <div className="flex items-center justify-end gap-1 text-[10px] text-slate-400 pt-1">
+                <div className="flex items-center justify-end gap-1 text-[10px] text-[#A1A1AA] pt-1">
                   <span>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   <i className="ri-check-double-line text-emerald-600 text-xs"></i>
                 </div>
               </div>
 
-              {/* Ficha Técnica Meta */}
-              <div className="mt-3 p-3 bg-white/90 backdrop-blur-xs rounded-xl border border-slate-200 text-[11px] text-slate-600 space-y-1">
-                <div className="flex items-center justify-between font-semibold text-slate-900">
-                  <span>Plantilla Meta:</span>
-                  <code className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-emerald-700 font-bold">
+              {/* Ficha Técnica */}
+              <div className="mt-3 p-3 bg-white rounded-lg border border-[#E5E7EB] text-xs text-[#52525B] space-y-1">
+                <div className="flex items-center justify-between font-medium text-[#18181B]">
+                  <span>Identificador oficial:</span>
+                  <code className="text-[11px] bg-[#F4F5F7] px-1.5 py-0.5 rounded text-[#183B6B] font-mono">
                     {currentTemplate.metaTemplateName}
                   </code>
                 </div>
-                <div className="text-[10px] text-slate-500">
-                  ✨ <b>Interacción:</b> {currentTemplate.interactiveFeature}
-                </div>
-                <div className="text-[10px] text-emerald-700 font-medium">
-                  ✓ Al enviar esta plantilla, el bot volverá a responder automáticamente cuando el paciente pulse un botón.
+                <div className="text-xs text-[#71717A]">
+                  Botones y opciones: {currentTemplate.interactiveFeature}
                 </div>
               </div>
             </div>
@@ -682,12 +671,12 @@ export default function TemplateModal({
         </div>
 
         {/* Footer Acciones */}
-        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between flex-shrink-0">
+        <div className="px-5 py-3.5 bg-white border-t border-[#E5E7EB] flex items-center justify-between flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={sending}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200/70 border border-slate-200 transition-all cursor-pointer"
+            className="px-4 py-2 rounded-lg text-xs font-medium text-[#52525B] hover:bg-[#F4F5F7] border border-[#E5E7EB] transition-all cursor-pointer"
           >
             Cancelar
           </button>
@@ -696,17 +685,17 @@ export default function TemplateModal({
             type="submit"
             form="templateForm"
             disabled={sending}
-            className="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white flex items-center gap-2 shadow-md transition-all cursor-pointer"
+            className="px-5 py-2 rounded-lg text-xs font-medium bg-[#183B6B] hover:bg-[#122D52] disabled:opacity-50 text-white flex items-center gap-2 transition-all cursor-pointer"
           >
             {sending ? (
               <>
                 <i className="ri-loader-4-line text-sm animate-spin"></i>
-                <span>Enviando por WhatsApp...</span>
+                <span>Enviando...</span>
               </>
             ) : (
               <>
-                <i className="ri-send-plane-fill text-sm"></i>
-                <span>🚀 Enviar Plantilla Oficial por WhatsApp</span>
+                <i className="ri-send-plane-2-line text-xs"></i>
+                <span>Enviar plantilla oficial</span>
               </>
             )}
           </button>

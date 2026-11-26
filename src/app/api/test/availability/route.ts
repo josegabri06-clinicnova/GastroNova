@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAvailableSlots } from "@/lib/google-calendar";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-server";
 import { DateTime } from "luxon";
 
 /**
@@ -7,7 +8,12 @@ import { DateTime } from "luxon";
  * Uso: GET /api/test/availability?date=2026-09-29
  */
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
+  try {
+    const { isSuperAdmin } = await requireAuthenticatedUser(request);
+    if (!isSuperAdmin) {
+      return NextResponse.json({ error: "Solo superadmin" }, { status: 403 });
+    }
+    const searchParams = request.nextUrl.searchParams;
   const dateParam = searchParams.get("date");
   const durationParam = parseInt(searchParams.get("duration") || "60", 10);
   const duration = durationParam > 0 ? durationParam : 60;
@@ -24,4 +30,7 @@ export async function GET(request: NextRequest) {
     totalSlotsAvailable: slots.length,
     slots,
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

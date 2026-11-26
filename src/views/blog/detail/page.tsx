@@ -93,7 +93,7 @@ export default function BlogDetailPage() {
     const articleUrl = `${siteUrl}/blog/${article.slug}`;
 
     // Title
-    document.title = `${article.title} | Blog ClinicNova`;
+    document.title = `${article.title} | Blog GastroNova`;
 
     // Helper to set/create meta
     const setMeta = (selector: string, attr: string, value: string) => {
@@ -124,7 +124,7 @@ export default function BlogDetailPage() {
     setLink('canonical', articleUrl);
 
     // Open Graph
-    setMeta('meta[property="og:title"]', 'property=og:title', `${article.title} | ClinicNova`);
+    setMeta('meta[property="og:title"]', 'property=og:title', `${article.title} | GastroNova`);
     setMeta('meta[property="og:description"]', 'property=og:description', article.excerpt);
     setMeta('meta[property="og:url"]', 'property=og:url', articleUrl);
     setMeta('meta[property="og:type"]', 'property=og:type', 'article');
@@ -146,7 +146,7 @@ export default function BlogDetailPage() {
 
     // Twitter Card
     setMeta('meta[name="twitter:card"]', 'name=twitter:card', 'summary_large_image');
-    setMeta('meta[name="twitter:title"]', 'name=twitter:title', `${article.title} | ClinicNova`);
+    setMeta('meta[name="twitter:title"]', 'name=twitter:title', `${article.title} | GastroNova`);
     setMeta('meta[name="twitter:description"]', 'name=twitter:description', article.excerpt);
     setMeta('meta[name="twitter:image"]', 'name=twitter:image', article.coverImage);
     setMeta('meta[name="twitter:image:alt"]', 'name=twitter:image:alt', article.title);
@@ -371,9 +371,9 @@ export default function BlogDetailPage() {
               <div className="w-12 h-12 flex items-center justify-center bg-[#4A9FFF]/20 rounded-2xl mx-auto mb-5">
                 <i className="ri-rocket-line text-[#4A9FFF] text-xl"></i>
               </div>
-              <h3 className="text-2xl font-bold text-white mb-3">¿Listo para automatizar tu clínica?</h3>
+              <h3 className="text-2xl font-bold text-white mb-3">¿Listo para profesionalizar tu restaurante?</h3>
               <p className="text-[#9CA3AF] mb-7 text-base max-w-sm mx-auto">
-                Prueba ClinicNova 14 días gratis. Sin tarjeta de crédito, sin permanencia.
+                Solicita una demo personalizada de GastroNova para tu sala, cocina y gestión contable.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <button
@@ -428,7 +428,7 @@ export default function BlogDetailPage() {
                   </div>
                 </div>
                 <p className="text-xs text-[#6B7280] leading-relaxed">
-                  Experto en automatización de clínicas privadas con IA. Fundador de ClinicNova.
+                  Especialistas en automatización operativa, reservas y control financiero para hostelería en GastroNova.
                 </p>
               </div>
 

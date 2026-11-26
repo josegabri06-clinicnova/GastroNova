@@ -1,54 +1,64 @@
-import { useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
-import { useDoctorSession } from '../context/DoctorSessionContext';
+import { useEffect, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { supabase } from "../lib/supabase";
 
-export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+export default function ProtectedRoute({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [status, setStatus] = useState<"checking" | "authed" | "unauthed">(
+    "checking",
+  );
   const location = useLocation();
-  const { activeProfile } = useDoctorSession();
 
   useEffect(() => {
-    const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      setIsAuthenticated(!!session);
-      setLoading(false);
-    };
+    let alive = true;
 
-    checkAuth();
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!alive) return;
+        setStatus(data.session ? "authed" : "unauthed");
+      })
+      .catch(() => {
+        if (alive) setStatus("unauthed");
+      });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthenticated(!!session);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!alive) return;
+      setStatus(session ? "authed" : "unauthed");
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      alive = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  if (loading) {
+  if (status === "checking") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-teal-500/30 border-t-teal-400 rounded-full animate-spin"></div>
-          <p className="text-sm text-slate-400">Verificando sesión clínica...</p>
+      <div className="min-h-screen flex items-center justify-center bg-[#FBFBFA] text-[#18181B]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-9 h-9 border-2 border-[#E5E7EB] border-t-[#183B6B] rounded-full animate-spin" />
+          <p className="text-xs font-medium text-[#52525B]">
+            Verificando sesión segura en GastroNova...
+          </p>
         </div>
       </div>
     );
   }
 
-  // 1. Si no hay sesión maestra (correo y contraseña), ir al login
-  if (!isAuthenticated) {
-    return <Navigate to="/admin/login" replace />;
-  }
-
-  // 2. Si la ruta es la pantalla de selección de perfiles con PIN, permitir acceso
-  if (location.pathname === '/admin/perfiles') {
-    return <>{children}</>;
-  }
-
-  // 3. Para entrar al resto del panel administrativo (/admin/*), se exige haber seleccionado perfil con PIN
-  if (!activeProfile) {
-    return <Navigate to="/admin/perfiles" replace />;
+  if (status === "unauthed") {
+    return (
+      <Navigate
+        to="/admin/login"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
+    );
   }
 
   return <>{children}</>;

@@ -1,14 +1,21 @@
 import { createClient } from "@supabase/supabase-js";
 import { DateTime } from "luxon";
-import { AppointmentRecord, BotSessionData, BotState } from "./types";
+import {
+  AppointmentRecord,
+  BotSessionData,
+  BotState,
+  RestauranteConfig,
+  ReservaRecord,
+  TurnoServicio,
+  MesaRestaurante,
+  ComensalRecord,
+} from "./types";
 
-const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  "https://fgsxxowrwpbrotmwedrs.supabase.co";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  (typeof window === "undefined" ? process.env.SUPABASE_SERVICE_ROLE_KEY : undefined) ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "sb_publishable_BtMhTCH2nJQbriicNp5dcA_SVrXRtHD";
+  "";
 
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {
@@ -55,51 +62,98 @@ export function getPhoneVariants(phone: string): string[] {
 }
 
 /**
- * Obtiene la configuración de una clínica por su phone_number_id o ID
+ * Obtiene la configuración de un restaurante por su phone_number_id, ID o slug (Multi-Tenant)
  */
-export async function getClinicByPhoneOrId(
+export async function getRestaurantByPhoneOrId(
   identifier?: string | number
-): Promise<ClinicConfig> {
-  const fallback: ClinicConfig = {
-    id_clinica: 1,
-    nombre_clinica: "Clínica ClinicNova",
-    telefono: "34618298911",
-    phone_number_id: "922866517583306",
+): Promise<RestauranteConfig> {
+  const fallback: RestauranteConfig = {
+    id_restaurante: 1,
+    nombre: "Restaurante Piloto Madrid",
+    slug: "restaurante-madrid-centro",
+    telefono: "+34600000000",
+    direccion: "Calle Gran Vía, Madrid",
+    ciudad: "Madrid",
+    aforo_maximo: 70,
+    modo_turnos: "fijos",
     timezone: "Europe/Madrid",
-    horas_recordatorio: 24,
-    maps: "https://maps.app.goo.gl/SSq6mbeb1fefePz76",
+    activo: true,
+    automation_enabled: true,
   };
 
-  if (!supabase || !identifier) return fallback;
+  if (!supabase) return fallback;
 
   try {
-    const idStr = String(identifier).trim();
+    const idStr = String(identifier || "").trim();
     const isNumeric = /^\d+$/.test(idStr);
 
-    let query = supabase.from("clinicas").select("*");
-    if (isNumeric && Number(idStr) < 1000) {
-      query = query.eq("id_clinica", Number(idStr));
+    let query = supabase.from("restaurantes").select("*");
+
+    if (identifier && isNumeric && Number(idStr) < 1000) {
+      query = query.eq("id_restaurante", Number(idStr));
+    } else if (identifier && idStr) {
+      query = query.or(
+        `whatsapp_phone_number_id.eq.${idStr},telefono.eq.${idStr},slug.eq.${idStr}`
+      );
     } else {
-      query = query.or(`whatsapp_phone_number_id.eq.${idStr},phone_number_id.eq.${idStr},whatsapp_display_phone_number.eq.${idStr},telefono.eq.${idStr}`);
+      // Si no se especifica, toma el primer restaurante activo
+      query = query.eq("activo", true).order("id_restaurante", { ascending: true }).limit(1);
     }
 
     const { data, error } = await query.maybeSingle();
     if (!error && data) {
       return {
-        id_clinica: data.id_clinica,
-        nombre_clinica: data.nombre_clinica || "Clínica Dental",
-        telefono: data.whatsapp_display_phone_number || data.telefono,
-        phone_number_id: data.whatsapp_phone_number_id || data.phone_number_id,
+        id_restaurante: data.id_restaurante,
+        nombre: data.nombre || fallback.nombre,
+        slug: data.slug || fallback.slug,
+        cif: data.cif,
+        direccion: data.direccion || fallback.direccion,
+        ciudad: data.ciudad || "Madrid",
+        codigo_postal: data.codigo_postal,
+        telefono: data.whatsapp_display_phone_number || data.telefono || fallback.telefono,
+        email: data.email,
+        web: data.web,
+        whatsapp_waba_id: data.whatsapp_waba_id,
+        whatsapp_phone_number_id: data.whatsapp_phone_number_id,
+        whatsapp_display_phone_number: data.whatsapp_display_phone_number,
+        whatsapp_verified_name: data.whatsapp_verified_name,
+        whatsapp_connection_status: data.whatsapp_connection_status,
+        aforo_maximo: data.aforo_maximo || 70,
+        tiempo_medio_mesa_minutos: data.tiempo_medio_mesa_minutos || 90,
+        antelacion_minima_horas: data.antelacion_minima_horas || 1,
+        antelacion_maxima_dias: data.antelacion_maxima_dias || 60,
+        modo_turnos: data.modo_turnos || "fijos",
+        admite_ninos: data.admite_ninos !== false,
+        admite_mascotas: data.admite_mascotas || false,
+        politica_cancelacion: data.politica_cancelacion,
         timezone: data.timezone || "Europe/Madrid",
-        horario_atencion: data.horario_atencion,
-        horas_recordatorio: data.horas_recordatorio || 24,
-        maps: data.maps || fallback.maps,
+        activo: data.activo !== false,
+        automation_enabled: data.automation_enabled !== false,
       };
     }
   } catch (err) {
-    console.error("[Supabase] Error obteniendo clínica:", err);
+    console.error("[Supabase] Error obteniendo restaurante:", err);
   }
+
   return fallback;
+}
+
+/**
+ * Adaptador de compatibilidad para código existente que llama a getClinicByPhoneOrId
+ */
+export async function getClinicByPhoneOrId(
+  identifier?: string | number
+): Promise<ClinicConfig> {
+  const rest = await getRestaurantByPhoneOrId(identifier);
+  return {
+    id_clinica: rest.id_restaurante,
+    nombre_clinica: rest.nombre,
+    telefono: rest.telefono,
+    phone_number_id: rest.whatsapp_phone_number_id,
+    timezone: rest.timezone,
+    horas_recordatorio: 3,
+    maps: rest.direccion || "Calle Gran Vía, Madrid",
+  };
 }
 
 /**
@@ -1070,5 +1124,379 @@ export async function mark3mRecallSent(appointmentId: string): Promise<boolean> 
 // Aliases retrocompatibles
 export const getAppointmentsNeeding6mRecall = getAppointmentsNeeding3mRecall;
 export const mark6mRecallSent = mark3mRecallSent;
+
+// ==============================================================================
+// 🍽️ FUNCIONES DE GESTIÓN DE SALA Y RESERVAS PARA RESTAURANTES (GASTRONOVA)
+// ==============================================================================
+
+/**
+ * Obtiene las reservas que necesitan reconfirmación de 3 horas antes del servicio
+ */
+export async function getReservasNeeding3hConfirmation(): Promise<ReservaRecord[]> {
+  if (!supabase) return [];
+
+  try {
+    const tz = "Europe/Madrid";
+    const now = DateTime.now().setZone(tz);
+    const todayStr = now.toISODate()!; // YYYY-MM-DD
+
+    // Buscamos reservas para el día de hoy que estén confirmadas o pendientes y no hayan enviado reconfirmación
+    const { data, error } = await supabase
+      .from("reservas")
+      .select(`
+        *,
+        restaurantes:id_restaurante (
+          id_restaurante,
+          nombre,
+          telefono,
+          whatsapp_phone_number_id,
+          whatsapp_display_phone_number,
+          timezone,
+          politica_cancelacion
+        ),
+        turnos_servicio:id_turno (
+          id_turno,
+          nombre,
+          tipo
+        )
+      `)
+      .eq("fecha", todayStr)
+      .eq("reconfirmacion_enviada", false)
+      .in("estado", ["confirmada", "pendiente"]);
+
+    if (error || !data) {
+      if (error) console.error("[Supabase] Error buscando reservas para 3h:", error);
+      return [];
+    }
+
+    const pendingConfirmation: ReservaRecord[] = [];
+
+    for (const r of data) {
+      if (!r.hora || !r.cliente_telefono) continue;
+
+      // Calcular diferencia en minutos entre la hora de la reserva y la hora actual
+      const reservaDateTime = DateTime.fromISO(`${r.fecha}T${r.hora}`, { zone: tz });
+      if (!reservaDateTime.isValid) continue;
+
+      const diffMinutes = reservaDateTime.diff(now, "minutes").minutes;
+
+      // Ventana de disparo: cuando falten entre 150 y 210 minutos (2h30m a 3h30m), o si ya está dentro de las 3h (<= 195 min y >= 30 min)
+      if (diffMinutes <= 195 && diffMinutes >= 30) {
+        pendingConfirmation.push(r as ReservaRecord);
+      }
+    }
+
+    return pendingConfirmation;
+  } catch (err) {
+    console.error("[Supabase] Excepción en getReservasNeeding3hConfirmation:", err);
+    return [];
+  }
+}
+
+/**
+ * Marca una reserva como que ya ha recibido el mensaje de reconfirmación de 3 horas
+ */
+export async function mark3hReconfirmationSent(idReserva: number): Promise<boolean> {
+  if (!supabase || !idReserva) return false;
+
+  try {
+    const { error } = await supabase
+      .from("reservas")
+      .update({
+        reconfirmacion_enviada: true,
+        reconfirmacion_enviada_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id_reserva", idReserva);
+
+    return !error;
+  } catch (err) {
+    console.error("[Supabase] Error marcando 3h sent:", err);
+    return false;
+  }
+}
+
+/**
+ * Reconfirma la asistencia a una reserva (ej: Comensal pulsa "Sí, confirmamos mesa")
+ */
+export async function confirmarReservaMesa(idReserva: number): Promise<boolean> {
+  if (!supabase || !idReserva) return false;
+
+  try {
+    const { error } = await supabase
+      .from("reservas")
+      .update({
+        estado: "reconfirmada_3h",
+        reconfirmacion_respuesta: "confirmada",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id_reserva", idReserva);
+
+    return !error;
+  } catch (err) {
+    console.error("[Supabase] Error confirmando reserva de mesa:", err);
+    return false;
+  }
+}
+
+/**
+ * Libera una mesa (ej: Comensal pulsa "Liberar mesa" o cancela)
+ */
+export async function liberarReservaMesa(idReserva: number): Promise<boolean> {
+  if (!supabase || !idReserva) return false;
+
+  try {
+    const { error } = await supabase
+      .from("reservas")
+      .update({
+        estado: "cancelada",
+        reconfirmacion_respuesta: "cancelada",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id_reserva", idReserva);
+
+    return !error;
+  } catch (err) {
+    console.error("[Supabase] Error liberando reserva de mesa:", err);
+    return false;
+  }
+}
+
+/**
+ * Obtiene la última reserva activa de un comensal por su teléfono
+ */
+export async function getUltimaReservaActiva(
+  phone: string,
+  idRestaurante?: number
+): Promise<ReservaRecord | null> {
+  if (!supabase || !phone) return null;
+
+  try {
+    const variants = getPhoneVariants(phone);
+    const todayStr = DateTime.now().setZone("Europe/Madrid").toISODate()!;
+
+    let query = supabase
+      .from("reservas")
+      .select(`
+        *,
+        restaurantes:id_restaurante (nombre, slug, direccion, telefono, timezone),
+        turnos_servicio:id_turno (nombre, tipo, hora_inicio, hora_fin)
+      `)
+      .in("cliente_telefono", variants)
+      .gte("fecha", todayStr)
+      .in("estado", ["pendiente", "confirmada", "reconfirmada_3h"])
+      .order("fecha", { ascending: true })
+      .order("hora", { ascending: true });
+
+    if (idRestaurante) {
+      query = query.eq("id_restaurante", idRestaurante);
+    }
+
+    const { data, error } = await query.limit(1).maybeSingle();
+    if (!error && data) {
+      return data as ReservaRecord;
+    }
+  } catch (err) {
+    console.error("[Supabase] Error buscando última reserva activa:", err);
+  }
+
+  return null;
+}
+
+/**
+ * Obtiene todas las reservas activas (hoy y futuras) de un comensal
+ */
+export async function getReservasByComensal(
+  phone: string,
+  idRestaurante?: number
+): Promise<ReservaRecord[]> {
+  if (!supabase || !phone) return [];
+
+  try {
+    const variants = getPhoneVariants(phone);
+    const todayStr = DateTime.now().setZone("Europe/Madrid").toISODate()!;
+
+    let query = supabase
+      .from("reservas")
+      .select(`
+        *,
+        restaurantes:id_restaurante (nombre, direccion, telefono)
+      `)
+      .in("cliente_telefono", variants)
+      .gte("fecha", todayStr)
+      .not("estado", "in", '("cancelada","finalizada","no_show")')
+      .order("fecha", { ascending: true })
+      .order("hora", { ascending: true });
+
+    if (idRestaurante) {
+      query = query.eq("id_restaurante", idRestaurante);
+    }
+
+    const { data, error } = await query;
+    if (!error && data) {
+      return data as ReservaRecord[];
+    }
+  } catch (err) {
+    console.error("[Supabase] Error obteniendo reservas del comensal:", err);
+  }
+
+  return [];
+}
+
+/**
+ * Crea o actualiza la ficha del comensal en la tabla 'comensales'
+ */
+export async function crearOActualizarComensal(
+  idRestaurante: number,
+  nombre: string,
+  telefono: string,
+  alergenos?: string
+): Promise<number | null> {
+  if (!supabase || !telefono) return null;
+
+  try {
+    const cleanPhone = telefono.trim();
+
+    // Buscar si ya existe
+    const { data: existing } = await supabase
+      .from("comensales")
+      .select("id_comensal, total_reservas")
+      .eq("id_restaurante", idRestaurante)
+      .eq("telefono", cleanPhone)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase
+        .from("comensales")
+        .update({
+          nombre: nombre || undefined,
+          alergenos_preferencias: alergenos || undefined,
+          total_reservas: (existing.total_reservas || 1) + 1,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id_comensal", existing.id_comensal);
+      return existing.id_comensal;
+    }
+
+    // Insertar nuevo
+    const { data: inserted, error } = await supabase
+      .from("comensales")
+      .insert({
+        id_restaurante: idRestaurante,
+        nombre: nombre || "Comensal",
+        telefono: cleanPhone,
+        alergenos_preferencias: alergenos || null,
+        total_reservas: 1,
+      })
+      .select("id_comensal")
+      .single();
+
+    if (!error && inserted) {
+      return inserted.id_comensal;
+    }
+  } catch (err) {
+    console.error("[Supabase] Error creando/actualizando comensal:", err);
+  }
+
+  return null;
+}
+
+/**
+ * Registra una nueva reserva de mesa
+ */
+export async function crearReservaMesa({
+  idRestaurante,
+  clienteNombre,
+  clienteTelefono,
+  clienteEmail,
+  fecha,
+  hora,
+  numeroPersonas,
+  zonaPreferida,
+  notasAlergenos,
+  idTurno,
+  idMesa,
+}: {
+  idRestaurante: number;
+  clienteNombre: string;
+  clienteTelefono: string;
+  clienteEmail?: string;
+  fecha: string;
+  hora: string;
+  numeroPersonas: number;
+  zonaPreferida?: string;
+  notasAlergenos?: string;
+  idTurno?: number;
+  idMesa?: number;
+}): Promise<ReservaRecord | null> {
+  if (!supabase) return null;
+
+  try {
+    // 1. Crear o asociar comensal
+    const idComensal = await crearOActualizarComensal(
+      idRestaurante,
+      clienteNombre,
+      clienteTelefono,
+      notasAlergenos
+    );
+
+    // 2. Insertar reserva
+    const { data, error } = await supabase
+      .from("reservas")
+      .insert({
+        id_restaurante: idRestaurante,
+        id_comensal: idComensal || null,
+        id_mesa: idMesa || null,
+        id_turno: idTurno || null,
+        cliente_nombre: clienteNombre,
+        cliente_telefono: clienteTelefono,
+        cliente_email: clienteEmail || null,
+        fecha,
+        hora,
+        numero_personas: numeroPersonas,
+        zona_preferida: zonaPreferida || "Salón Principal",
+        notas_alergenos: notasAlergenos || null,
+        estado: "confirmada",
+        origen: "whatsapp_bot",
+        reconfirmacion_enviada: false,
+      })
+      .select("*")
+      .single();
+
+    if (!error && data) {
+      return data as ReservaRecord;
+    } else if (error) {
+      console.error("[Supabase] Error insertando reserva:", error);
+    }
+  } catch (err) {
+    console.error("[Supabase] Excepción creando reserva de mesa:", err);
+  }
+
+  return null;
+}
+
+/**
+ * Obtiene los turnos de servicio de un restaurante
+ */
+export async function getTurnosRestaurante(idRestaurante: number): Promise<TurnoServicio[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from("turnos_servicio")
+      .select("*")
+      .eq("id_restaurante", idRestaurante)
+      .eq("activo", true)
+      .order("hora_inicio", { ascending: true });
+
+    if (!error && data) {
+      return data as TurnoServicio[];
+    }
+  } catch (err) {
+    console.error("[Supabase] Error obteniendo turnos:", err);
+  }
+
+  return [];
+}
 
 

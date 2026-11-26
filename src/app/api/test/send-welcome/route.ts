@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendDirectBookingFlow } from "@/lib/bot-engine";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-server";
 
 /**
  * Endpoint de prueba para enviar el WhatsApp Flow directo de Agendar Cita
  * Uso: GET /api/test/send-welcome?phone=34612345678
  */
 export async function GET(request: NextRequest) {
+  try {
+    const { isSuperAdmin } = await requireAuthenticatedUser(request);
+    if (!isSuperAdmin) {
+      return NextResponse.json({ error: "Solo superadmin" }, { status: 403 });
+    }
+  } catch (err) {
+    return authErrorResponse(err);
+  }
   const searchParams = request.nextUrl.searchParams;
   const phone = searchParams.get("phone");
 
