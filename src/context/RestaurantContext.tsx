@@ -29,7 +29,7 @@ import type {
   TipDistribution,
 } from "@/lib/gastronova-types";
 import {
-  createSeedOperationsState,
+  createEmptyOperationsState,
   DEFAULT_LOCATIONS,
   DEFAULT_STAFF,
 } from "@/lib/albaranes/seed";
@@ -46,8 +46,8 @@ const ROLE_ACCESS: Record<StaffRole, string[]> = {
 };
 
 const STORAGE_ACTIVE_LOC = "gastronova_active_restaurant_id";
-const STORAGE_ACTIVE_STAFF = "gastronova_active_staff_v1";
-const opsStorageKey = (locId: number) => `gastronova_ops_state_r${locId}_v1`;
+const STORAGE_ACTIVE_STAFF = "gastronova_active_staff_v2";
+const opsStorageKey = (locId: number) => `gastronova_ops_state_r${locId}_v2`;
 
 interface RestaurantContextValue {
   locations: RestaurantLocation[];
@@ -103,17 +103,16 @@ interface RestaurantContextValue {
 const RestaurantContext = createContext<RestaurantContextValue | null>(null);
 
 function loadLocalOps(locId: number): RestaurantOperationsState {
-  const today = new Date().toISOString().slice(0, 10);
-  if (typeof window === "undefined") return createSeedOperationsState(today);
+  if (typeof window === "undefined") return createEmptyOperationsState();
   try {
     const raw = localStorage.getItem(opsStorageKey(locId));
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<RestaurantOperationsState>;
-      const seed = createSeedOperationsState(today);
-      return { ...seed, ...parsed };
+      const empty = createEmptyOperationsState();
+      return { ...empty, ...parsed };
     }
   } catch {}
-  return createSeedOperationsState(today);
+  return createEmptyOperationsState();
 }
 
 function saveLocalOps(locId: number, state: RestaurantOperationsState) {
@@ -139,7 +138,17 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
         if (raw) return JSON.parse(raw) as StaffMember;
       } catch {}
     }
-    return DEFAULT_STAFF[0];
+    return {
+      id_usuario: 0,
+      id_restaurante: 1,
+      nombre: "Propietario",
+      email: "",
+      rol: "propietario",
+      departamento: "Dirección",
+      pin_acceso: "••••",
+      vacaciones_anuales: 30,
+      activo: true,
+    };
   });
 
   const [aiQuota, setAiQuota] = useState<AiQuotaStatus>({
@@ -186,13 +195,13 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
       if (stateRes.ok) {
         const stJson = await stateRes.json();
         if (stJson.missingMigration) setMigrationRequired(true);
-        if (stJson.syncedWithSupabase && stJson.state && !stJson.emptyRemote) {
-          const merged = {
-            ...loadLocalOps(activeLocationId),
+        if (stJson.syncedWithSupabase && stJson.state) {
+          const remoteState = {
+            ...createEmptyOperationsState(),
             ...stJson.state,
           };
-          setOps(merged);
-          saveLocalOps(activeLocationId, merged);
+          setOps(remoteState);
+          saveLocalOps(activeLocationId, remoteState);
           return;
         }
       }

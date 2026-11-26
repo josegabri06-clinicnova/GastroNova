@@ -17,7 +17,6 @@ import {
   VisionKeyMissingError,
   type UploadedDocPart,
 } from "@/lib/albaranes/extractor";
-import { createSeedOperationsState } from "@/lib/albaranes/seed";
 import type {
   ProductRecord,
   SupplierRecord,
@@ -120,12 +119,6 @@ async function loadRestaurantCatalog(
         products = parsed.products.slice(0, 150);
       }
     } catch { }
-  }
-
-  if (!suppliers.length || !products.length) {
-    const seed = createSeedOperationsState(new Date().toISOString().slice(0, 10));
-    if (!suppliers.length) suppliers = seed.suppliers;
-    if (!products.length) products = seed.products;
   }
 
   return { restaurantName, restaurantTax, suppliers, products };

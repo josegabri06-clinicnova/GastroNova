@@ -6,7 +6,7 @@ import {
   requireTenantAccess,
 } from "@/lib/auth-server";
 import { checkRateLimit, clearRateLimit, getClientIp } from "@/lib/rate-limit";
-import { DEFAULT_LOCATIONS, DEFAULT_STAFF } from "@/lib/albaranes/seed";
+import { DEFAULT_LOCATIONS } from "@/lib/albaranes/seed";
 import type { RestaurantLocation, StaffMember } from "@/lib/gastronova-types";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     const admin = getSupabaseAdmin();
 
     let locations: RestaurantLocation[] = DEFAULT_LOCATIONS;
-    let staff: StaffMember[] = DEFAULT_STAFF.map(maskStaffMember);
+    let staff: StaffMember[] = [];
     let migrationRequired = false;
 
     const { data: restRows, error: restErr } = await admin
@@ -140,16 +140,8 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const fallbackUser = DEFAULT_STAFF.find((s) => s.id_usuario === userId);
-      if (fallbackUser && fallbackUser.pin_acceso === pin) {
-        clearRateLimit(rlKey);
-        return NextResponse.json({
-          success: true,
-          user: maskStaffMember(fallbackUser),
-        });
-      }
       return NextResponse.json(
-        { success: false, error: "PIN incorrecto." },
+        { success: false, error: "PIN incorrecto o empleado inactivo." },
         { status: 401 },
       );
     }

@@ -100,20 +100,6 @@ export async function GET(request: NextRequest) {
       ingByRec.set(ing.id_escandallo, list);
     }
 
-    const hasRealData =
-      Boolean(supRes.data?.length) ||
-      Boolean(prodRes.data?.length) ||
-      Boolean(docRes.data?.length) ||
-      Boolean(tikRes.data?.length);
-
-    if (!hasRealData) {
-      return NextResponse.json({
-        success: true,
-        syncedWithSupabase: true,
-        emptyRemote: true,
-      });
-    }
-
     return NextResponse.json({
       success: true,
       syncedWithSupabase: true,
