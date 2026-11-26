@@ -29,6 +29,7 @@ import type {
   PurchaseDoc,
   SupplierRecord,
 } from "@/lib/gastronova-types";
+import AiScanProgress from "@/components/AiScanProgress";
 
 interface PreviewItem {
   url: string;
@@ -260,12 +261,32 @@ export default function AlbaranesPage() {
     model: string | null;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   // Workbench review modal
   const [draft, setDraft] = useState<PurchaseDoc | null>(null);
   const [draftError, setDraftError] = useState("");
+  const [mobileDraftTab, setMobileDraftTab] = useState<"lines" | "original">("lines");
   const [toast, setToast] = useState("");
   const [isExporting, setIsExporting] = useState(false);
+
+  const fileThumbs = useMemo(
+    () =>
+      uploadFiles.map((f) => ({
+        file: f,
+        isPdf: f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
+        url: f.type.startsWith("image/") ? URL.createObjectURL(f) : "",
+      })),
+    [uploadFiles],
+  );
+
+  useEffect(() => {
+    return () => {
+      fileThumbs.forEach((t) => {
+        if (t.url) URL.revokeObjectURL(t.url);
+      });
+    };
+  }, [fileThumbs]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -716,8 +737,77 @@ export default function AlbaranesPage() {
         )}
 
         {activeTab === "bandeja" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <>
+            {/* Tarjetas táctiles en móvil (< md) */}
+            <div className="md:hidden divide-y divide-[#E5E7EB]">
+              {filteredDocs.length === 0 ? (
+                <div className="p-8 text-center text-sm text-[#71717A]">
+                  No hay albaranes ni facturas con los filtros seleccionados.
+                </div>
+              ) : (
+                filteredDocs.map((doc) => {
+                  const b = taxBreakdown(doc);
+                  const balanced = doc.extractionMeta?.mathBalanced ?? true;
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => {
+                        setDraft({ ...doc, lines: doc.lines.map((l) => ({ ...l })) });
+                        setDraftError("");
+                        setMobileDraftTab("lines");
+                      }}
+                      className="w-full p-4 text-left hover:bg-[#FAFAFA] active:bg-[#F4F4F5] transition-colors space-y-2 cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#18181B] truncate">
+                            {supplierName(doc.supplier, doc.supplierNameRaw)}
+                          </p>
+                          <p className="text-xs text-[#71717A] mt-0.5">
+                            {doc.type} {doc.number} · {dateLabel(doc.date)}
+                          </p>
+                        </div>
+                        <span className="text-base font-semibold text-[#183B6B] shrink-0">
+                          {money(b.total)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                              doc.status === "Validado" || doc.status === "Pagado"
+                                ? "bg-[#F0FDF4] text-[#15803D]"
+                                : doc.status === "Incidencia"
+                                  ? "bg-[#FEF2F2] text-[#B91C1C]"
+                                  : "bg-[#FFFBEB] text-[#B45309]"
+                            }`}
+                          >
+                            {doc.status}
+                          </span>
+                          <span
+                            className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                              balanced
+                                ? "bg-[#EEF2F9] text-[#183B6B]"
+                                : "bg-[#FFFBEB] text-[#B45309]"
+                            }`}
+                          >
+                            {balanced ? "Cuadrado" : "Revisar"} · {doc.extractionMeta?.confidence ?? 99}%
+                          </span>
+                        </div>
+                        <span className="text-xs font-medium text-[#183B6B]">
+                          Revisar →
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Tabla completa en iPad/Desktop (>= md) */}
+            <div tabIndex={0} role="region" aria-label="Bandeja de albaranes y facturas" className="hidden md:block gn-table-scroll">
+              <table className="w-full text-sm">
               <thead className="bg-[#FAFAFA] border-b border-[#E5E7EB] text-xs text-[#71717A] uppercase">
                 <tr>
                   <th className="p-3 w-10 text-center">
@@ -816,6 +906,7 @@ export default function AlbaranesPage() {
                             onClick={() => {
                               setDraft({ ...doc, lines: doc.lines.map((l) => ({ ...l })) });
                               setDraftError("");
+                              setMobileDraftTab("lines");
                             }}
                             className="px-3 py-1 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F4F5] text-xs font-medium text-[#183B6B] cursor-pointer"
                           >
@@ -829,6 +920,7 @@ export default function AlbaranesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {activeTab === "gastos" && (
@@ -888,77 +980,131 @@ export default function AlbaranesPage() {
 
       {/* Modal Subir Albarán / Factura IA */}
       {uploadOpen && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-t-2xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-[#18181B]">
-                  Leer albarán o factura con Gemini Vision
+                <h2 className="text-base sm:text-lg font-semibold text-[#18181B]">
+                  Subir o fotografiar albarán IA
                 </h2>
                 <p className="text-xs text-[#71717A] mt-0.5">
-                  Motor:{" "}
                   {visionInfo?.configured
-                    ? `${visionInfo.provider} (${visionInfo.model})`
-                    : "Pendiente de GEMINI_API_KEY"}{" "}
-                  · Cuota restante: {aiQuota.restantes}/{aiQuota.cuota_limite}
+                    ? `Gemini Vision (${visionInfo.model})`
+                    : "Motor IA listo"}{" "}
+                  · Cuota: {aiQuota.restantes}/{aiQuota.cuota_limite} mes
                 </p>
               </div>
               <button
                 type="button"
+                disabled={extracting}
                 onClick={() => setUploadOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-[#F4F4F5] cursor-pointer"
+                aria-label="Cerrar"
+                className="p-2 rounded-lg hover:bg-[#F4F4F5] cursor-pointer disabled:opacity-40"
               >
-                <i className="ri-close-line text-lg"></i>
+                <i aria-hidden="true" className="ri-close-line text-lg"></i>
               </button>
             </div>
 
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                handlePickFiles(e.dataTransfer.files);
-              }}
-              onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-[#D1D5DB] hover:border-[#183B6B] rounded-xl p-8 text-center cursor-pointer bg-[#FAFAFA] transition-colors"
-            >
-              <i className="ri-upload-cloud-2-line text-3xl text-[#183B6B] mb-2 block"></i>
-              <p className="text-sm font-medium text-[#18181B]">
-                Haz clic para fotografiar o subir archivos (máx. 6 páginas)
-              </p>
-              <p className="text-xs text-[#71717A] mt-1">
-                JPG, PNG, WebP o PDF · Compresión automática en cliente
-              </p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="image/*,.pdf,application/pdf"
-                capture="environment"
-                onChange={(e) => handlePickFiles(e.target.files)}
-                className="hidden"
+            {extracting ? (
+              <AiScanProgress
+                title="Leyendo documento con IA"
+                fileCount={uploadFiles.length || 1}
               />
-            </div>
+            ) : (
+              <>
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handlePickFiles(e.dataTransfer.files);
+                  }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="border-2 border-dashed border-[#D1D5DB] hover:border-[#183B6B] rounded-2xl p-6 sm:p-8 text-center cursor-pointer bg-[#FAFAFA] transition-colors"
+                >
+                  <i aria-hidden="true" className="ri-upload-cloud-2-line text-3xl text-[#183B6B] mb-2 block"></i>
+                  <p className="text-sm font-semibold text-[#18181B]">
+                    Elige archivos, galería o PDF (máx. 6 páginas)
+                  </p>
+                  <p className="text-xs text-[#71717A] mt-1">
+                    Compatible con JPG, PNG, WebP y PDF · Compresión automática
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*,.pdf,application/pdf"
+                    onChange={(e) => handlePickFiles(e.target.files)}
+                    className="hidden"
+                  />
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={(e) => handlePickFiles(e.target.files)}
+                    className="hidden"
+                  />
+                </div>
 
-            {uploadFiles.length > 0 && (
-              <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                {uploadFiles.map((f, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between text-xs bg-[#F4F4F5] px-3 py-2 rounded-lg"
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3 py-2.5 rounded-xl border border-[#D5E0F2] bg-[#EEF2F9] hover:bg-[#E1E9F6] text-[#183B6B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <span className="truncate font-medium text-[#18181B]">{f.name}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setUploadFiles((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      className="text-[#B91C1C] ml-2 cursor-pointer"
-                    >
-                      Quitar
-                    </button>
+                    <i aria-hidden="true" className="ri-folder-open-line text-sm"></i>
+                    <span>Archivos / Fotos / PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="px-3 py-2.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F4F5] text-[#18181B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <i aria-hidden="true" className="ri-camera-line text-sm text-[#183B6B]"></i>
+                    <span>Hacer foto ahora</span>
+                  </button>
+                </div>
+
+                {fileThumbs.length > 0 && (
+                  <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                    {fileThumbs.map((t, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between gap-2.5 text-xs bg-[#F4F4F5] px-2.5 py-2 rounded-xl"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {t.url ? (
+                            <img
+                              src={t.url}
+                              alt={t.file.name}
+                              className="w-9 h-9 rounded-lg object-cover border border-[#E5E7EB] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-lg bg-[#EEF2F9] text-[#183B6B] flex items-center justify-center shrink-0">
+                              <i aria-hidden="true" className="ri-file-pdf-2-line text-base"></i>
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-[#18181B]">{t.file.name}</p>
+                            <p className="text-[11px] text-[#71717A]">
+                              {(t.file.size / 1024).toFixed(0)} KB
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUploadFiles((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-[#B91C1C] font-medium px-2 py-1 cursor-pointer shrink-0"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
 
             {compressInfo && (
@@ -976,8 +1122,9 @@ export default function AlbaranesPage() {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={extracting}
                 onClick={() => setUploadOpen(false)}
-                className="px-4 py-2 rounded-lg border border-[#E5E7EB] text-sm cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[#E5E7EB] text-sm cursor-pointer disabled:opacity-40"
               >
                 Cancelar
               </button>
@@ -989,12 +1136,16 @@ export default function AlbaranesPage() {
               >
                 {extracting ? (
                   <>
-                    <i className="ri-loader-4-line animate-spin"></i>
-                    <span>Analizando con Gemini...</span>
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="gn-dot-1 w-1.5 h-1.5 rounded-full bg-white" />
+                      <span className="gn-dot-2 w-1.5 h-1.5 rounded-full bg-white" />
+                      <span className="gn-dot-3 w-1.5 h-1.5 rounded-full bg-white" />
+                    </span>
+                    <span>Procesando</span>
                   </>
                 ) : (
                   <>
-                    <i className="ri-sparkling-line"></i>
+                    <i aria-hidden="true" className="ri-sparkling-line"></i>
                     <span>Extraer datos con IA</span>
                   </>
                 )}
@@ -1006,34 +1157,61 @@ export default function AlbaranesPage() {
 
       {/* Modal Workbench Lado a Lado */}
       {draft && draftBreakdown && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2 sm:p-4">
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FAFAFA]">
-              <div className="flex items-center gap-3">
-                <h2 className="text-base sm:text-lg font-semibold text-[#18181B]">
-                  Revisión {draft.type} · {draft.number}
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-t-2xl sm:rounded-2xl w-full max-w-6xl h-[94dvh] sm:h-auto sm:max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-4 sm:px-5 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2 bg-[#FAFAFA]">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                <h2 className="text-sm sm:text-lg font-semibold text-[#18181B] truncate">
+                  {draft.type} · {draft.number}
                 </h2>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#EEF2F9] text-[#183B6B] font-medium">
-                  Confianza IA {draft.extractionMeta?.confidence ?? 99}%
+                <span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-full bg-[#EEF2F9] text-[#183B6B] font-medium shrink-0">
+                  IA {draft.extractionMeta?.confidence ?? 99}%
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="p-1.5 rounded-lg hover:bg-[#E5E7EB] cursor-pointer"
+                aria-label="Cerrar revisión"
+                className="p-2 rounded-lg hover:bg-[#E5E7EB] cursor-pointer shrink-0"
               >
-                <i className="ri-close-line text-lg"></i>
+                <i aria-hidden="true" className="ri-close-line text-lg"></i>
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Selector rápido móvil / iPad vertical entre Líneas y Original */}
+            <div className="lg:hidden px-4 py-2 border-b border-[#E5E7EB] bg-white grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileDraftTab("lines")}
+                className={`py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                  mobileDraftTab === "lines"
+                    ? "bg-[#183B6B] text-white"
+                    : "bg-[#F4F4F5] text-[#52525B]"
+                }`}
+              >
+                Líneas y totales ({draft.lines.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileDraftTab("original")}
+                className={`py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                  mobileDraftTab === "original"
+                    ? "bg-[#183B6B] text-white"
+                    : "bg-[#F4F4F5] text-[#52525B]"
+                }`}
+              >
+                Ver foto / PDF original
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Visor Original Izquierda */}
-              <div className="lg:col-span-5">
+              <div className={`lg:col-span-5 ${mobileDraftTab === "original" ? "block" : "hidden lg:block"}`}>
                 <DocumentOriginalViewer doc={draft} restaurantId={activeLocationId} />
               </div>
 
               {/* Formulario Editable Derecha */}
-              <div className="lg:col-span-7 space-y-4">
+              <div className={`lg:col-span-7 space-y-4 ${mobileDraftTab === "lines" ? "block" : "hidden lg:block"}`}>
                 {/* Alertas de IA y subida de precios */}
                 {Boolean(draft.extractionMeta?.warnings?.length) && (
                   <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 text-xs text-[#92400E] space-y-1">
@@ -1120,8 +1298,118 @@ export default function AlbaranesPage() {
                   </div>
                 </div>
 
-                {/* Líneas editables */}
-                <div className="border border-[#E5E7EB] rounded-xl overflow-x-auto">
+                {/* Líneas editables móvil (tarjetas cómodas táctiles) */}
+                <div className="md:hidden space-y-2.5">
+                  {draft.lines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className="border border-[#E5E7EB] rounded-xl p-3 bg-[#FAFAFA] space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#18181B] truncate">
+                          Línea {idx + 1} · Neto {money(lineBase(line))}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Eliminar línea ${idx + 1}`}
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              lines: draft.lines.filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="text-[#B91C1C] px-2 py-1 cursor-pointer"
+                        >
+                          <i aria-hidden="true" className="ri-delete-bin-line" />
+                        </button>
+                      </div>
+                      <select
+                        value={line.product}
+                        onChange={(e) => {
+                          const next = [...draft.lines];
+                          next[idx] = { ...next[idx], product: e.target.value };
+                          setDraft({ ...draft, lines: next });
+                        }}
+                        className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs bg-white"
+                      >
+                        <option value="unmatched">-- Sin vincular --</option>
+                        {ops.products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                      {line.rawName && (
+                        <p className="text-[11px] text-[#71717A] truncate">OCR: {line.rawName}</p>
+                      )}
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="text-[10px] text-[#71717A] block">Cant.</label>
+                          <input
+                            type="number"
+                            step="0.001"
+                            value={line.qty}
+                            onChange={(e) => {
+                              const next = [...draft.lines];
+                              next[idx] = { ...next[idx], qty: Number(e.target.value) };
+                              setDraft({ ...draft, lines: next });
+                            }}
+                            className="w-full border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-right bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-[#71717A] block">Precio</label>
+                          <input
+                            type="number"
+                            step="0.0001"
+                            value={line.price}
+                            onChange={(e) => {
+                              const next = [...draft.lines];
+                              next[idx] = { ...next[idx], price: Number(e.target.value) };
+                              setDraft({ ...draft, lines: next });
+                            }}
+                            className="w-full border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-right bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-[#71717A] block">Dto%</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={line.discount}
+                            onChange={(e) => {
+                              const next = [...draft.lines];
+                              next[idx] = { ...next[idx], discount: Number(e.target.value) };
+                              setDraft({ ...draft, lines: next });
+                            }}
+                            className="w-full border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-right bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-[#71717A] block">IVA%</label>
+                          <select
+                            value={line.tax}
+                            onChange={(e) => {
+                              const next = [...draft.lines];
+                              next[idx] = { ...next[idx], tax: Number(e.target.value) };
+                              setDraft({ ...draft, lines: next });
+                            }}
+                            className="w-full border border-[#E5E7EB] rounded-lg px-1.5 py-1.5 bg-white"
+                          >
+                            {[0, 4, 5, 10, 21].map((t) => (
+                              <option key={t} value={t}>
+                                {t}%
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Líneas editables iPad/Desktop */}
+                <div tabIndex={0} role="region" aria-label="Líneas del documento" className="hidden md:block border border-[#E5E7EB] rounded-xl gn-table-scroll">
                   <table className="w-full text-xs">
                     <thead className="bg-[#FAFAFA] border-b border-[#E5E7EB] text-[#71717A]">
                       <tr>

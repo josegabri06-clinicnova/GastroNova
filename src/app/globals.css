@@ -97,6 +97,91 @@ p, td, li, span, input, select, textarea, button {
   }
 }
 
+/* Barra de progreso IA semántica (modern-web-guidance: progress) */
+progress.gn-ai-progress {
+  appearance: none;
+  border: 0 solid;
+  border-radius: 9999px;
+  overflow: clip;
+  container-type: inline-size;
+  inline-size: 100%;
+  block-size: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  --gn-seg-size: 32%;
+  --gn-anim-duration: 1.4s;
+}
+
+progress.gn-ai-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.gn-ai-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #60A5FA, #93C5FD, #FFFFFF);
+  border-radius: 9999px;
+  animation: gn-progress-slide var(--gn-anim-duration) infinite linear;
+}
+
+progress.gn-ai-progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #60A5FA, #93C5FD, #FFFFFF);
+  border-radius: 9999px;
+  animation: gn-progress-slide var(--gn-anim-duration) infinite linear;
+}
+
+@keyframes gn-progress-slide {
+  from, to {
+    inline-size: var(--gn-seg-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
+@keyframes gn-scan-beam {
+  0%, 100% {
+    transform: translateY(4px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(44px);
+    opacity: 1;
+  }
+}
+
+@keyframes gn-dot-bounce {
+  0%, 80%, 100% {
+    transform: translateY(0) scale(0.75);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-4px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+.gn-scan-beam {
+  animation: gn-scan-beam 1.8s ease-in-out infinite;
+}
+
+.gn-dot-1 { animation: gn-dot-bounce 1.2s ease-in-out infinite 0s; }
+.gn-dot-2 { animation: gn-dot-bounce 1.2s ease-in-out infinite 0.18s; }
+.gn-dot-3 { animation: gn-dot-bounce 1.2s ease-in-out infinite 0.36s; }
+
+@media (prefers-reduced-motion: reduce) {
+  progress.gn-ai-progress {
+    --gn-anim-duration: 10s;
+  }
+  .gn-scan-beam,
+  .gn-dot-1,
+  .gn-dot-2,
+  .gn-dot-3 {
+    animation-duration: 4s;
+  }
+}
+
 /* Foco accesible y visible con acento azul tinta */
 :focus-visible {
   outline: 2px solid #183B6B;

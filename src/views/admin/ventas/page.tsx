@@ -11,6 +11,7 @@ import {
   type ExtractedCierreZ,
 } from "@/lib/ventas/tpv-import";
 import type { SalesTicket } from "@/lib/gastronova-types";
+import AiScanProgress from "@/components/AiScanProgress";
 
 export default function VentasTpvPage() {
   const {
@@ -299,6 +300,22 @@ export default function VentasTpvPage() {
           </table>
         </div>
       </div>
+
+      {extractingZ && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="max-w-md w-full">
+            <AiScanProgress
+              title="Leyendo Cierre Z de TPV"
+              fileCount={1}
+              steps={[
+                "Optimizando ticket térmico del TPV...",
+                "Detectando marca de TPV, fecha y número de Z...",
+                "Separando ventas en tarjeta, efectivo y comensales...",
+              ]}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Modal Revisión Cierre Z IA */}
       {zDraft && (
