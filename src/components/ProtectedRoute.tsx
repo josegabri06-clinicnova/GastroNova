@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { ensureBrowserSupabaseConfig, supabase } from "../lib/supabase";
 
 export default function ProtectedRoute({
   children,
@@ -14,27 +14,38 @@ export default function ProtectedRoute({
 
   useEffect(() => {
     let alive = true;
+    let unsubscribe = () => {};
 
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!alive) return;
-        setStatus(data.session ? "authed" : "unauthed");
-      })
-      .catch(() => {
-        if (alive) setStatus("unauthed");
-      });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    (async () => {
+      const ok = await ensureBrowserSupabaseConfig();
       if (!alive) return;
-      setStatus(session ? "authed" : "unauthed");
-    });
+      if (!ok) {
+        setStatus("unauthed");
+        return;
+      }
+
+      supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!alive) return;
+          setStatus(data.session ? "authed" : "unauthed");
+        })
+        .catch(() => {
+          if (alive) setStatus("unauthed");
+        });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!alive) return;
+        setStatus(session ? "authed" : "unauthed");
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    })();
 
     return () => {
       alive = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../../../lib/supabase';
+import { ensureBrowserSupabaseConfig, supabase } from '../../../lib/supabase';
 import { useNoIndex } from '../../../hooks/useNoIndex';
 import GastroNovaLogo from '../../../components/GastroNovaLogo';
 
@@ -30,10 +30,16 @@ export default function AdminLogin() {
   const [forgotError, setForgotError] = useState('');
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        navigate('/admin/dashboard', { replace: true });
-      }
+    ensureBrowserSupabaseConfig().then((ok) => {
+      if (!ok) return;
+      supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (data.session) {
+            navigate('/admin/dashboard', { replace: true });
+          }
+        })
+        .catch(() => {});
     });
     fetch('/api/auth/bootstrap')
       .then((r) => r.json())
@@ -63,8 +69,16 @@ export default function AdminLogin() {
     }
 
     try {
+      const configured = await ensureBrowserSupabaseConfig();
+      if (!configured) {
+        setError(
+          'Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY (o NEXT_PUBLIC_SUPABASE_*) en Vercel → Settings → Environment Variables.',
+        );
+        return;
+      }
+
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: formData.email,
+        email: formData.email.trim(),
         password: formData.password,
       });
 
@@ -72,8 +86,15 @@ export default function AdminLogin() {
       if (data.user) {
         navigate('/admin/dashboard', { replace: true });
       }
-    } catch {
-      setError('Credenciales no válidas. Comprueba tu correo y contraseña.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('SUPABASE_CONFIG_MISSING') || msg.includes('supabaseUrl')) {
+        setError(
+          'Faltan variables de Supabase en Vercel. Añade SUPABASE_URL y SUPABASE_ANON_KEY en Environment Variables y haz Redeploy.',
+        );
+      } else {
+        setError('Credenciales no válidas. Si no recuerdas la contraseña de esta cuenta, pulsa «¿Olvidaste tu clave?».');
+      }
     } finally {
       setLoading(false);
     }
@@ -94,6 +115,7 @@ export default function AdminLogin() {
         throw new Error(data.error || 'No se pudo inicializar el propietario.');
       }
 
+      await ensureBrowserSupabaseConfig();
       const { error: loginErr } = await supabase.auth.signInWithPassword({
         email: setupData.email.trim().toLowerCase(),
         password: setupData.password,
@@ -119,6 +141,11 @@ export default function AdminLogin() {
     }
     setForgotLoading(true);
     try {
+      const ok = await ensureBrowserSupabaseConfig();
+      if (!ok) {
+        setForgotError('Falta configurar Supabase en Vercel.');
+        return;
+      }
       const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
         redirectTo: `${window.location.origin}/admin/nueva-contrasena`,
       });

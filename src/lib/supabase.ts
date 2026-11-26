@@ -12,18 +12,48 @@ import {
 } from "./types";
 
 let cachedSupabase: SupabaseClient | null = null;
+let runtimeSupabaseUrl = "";
+let runtimeSupabaseAnonKey = "";
+let configFetchPromise: Promise<boolean> | null = null;
+
+export async function ensureBrowserSupabaseConfig(): Promise<boolean> {
+  const bakedUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || runtimeSupabaseUrl;
+  const bakedKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || runtimeSupabaseAnonKey;
+  if (bakedUrl && bakedKey) return true;
+  if (typeof window === "undefined") return false;
+
+  if (!configFetchPromise) {
+    configFetchPromise = fetch("/api/auth/public-config", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.configured && d.url && d.anonKey) {
+          runtimeSupabaseUrl = String(d.url).trim();
+          runtimeSupabaseAnonKey = String(d.anonKey).trim();
+          cachedSupabase = null;
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false);
+  }
+  return configFetchPromise;
+}
 
 function getSupabaseClient(): SupabaseClient {
   if (cachedSupabase) return cachedSupabase;
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+    (typeof window === "undefined" ? process.env.SUPABASE_URL?.trim() : "") ||
+    runtimeSupabaseUrl;
   const supabaseKey =
     (typeof window === "undefined" ? process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() : undefined) ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
-    "";
+    (typeof window === "undefined" ? process.env.SUPABASE_ANON_KEY?.trim() : "") ||
+    runtimeSupabaseAnonKey;
 
   if (!supabaseUrl || !supabaseKey) {
     throw new Error(
-      "supabaseUrl is required. Configura NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en Vercel (Settings -> Environment Variables).",
+      "SUPABASE_CONFIG_MISSING: Configura NEXT_PUBLIC_SUPABASE_URL/ANON_KEY (o SUPABASE_URL/SUPABASE_ANON_KEY) en Vercel.",
     );
   }
 
