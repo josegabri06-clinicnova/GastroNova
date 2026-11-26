@@ -5,8 +5,8 @@
  */
 export async function compressDocumentFiles(
   files: File[],
-  maxDimension = 1800,
-  quality = 0.84,
+  maxDimension = 2200,
+  quality = 0.9,
 ): Promise<{ files: File[]; savedBytes: number }> {
   const output: File[] = [];
   let savedBytes = 0;

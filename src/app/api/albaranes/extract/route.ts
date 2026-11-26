@@ -12,7 +12,7 @@ import {
   incrementQuotaForRestaurant,
 } from "@/lib/ai-quota";
 import {
-  extractPurchaseDocument,
+  extractPurchaseDocuments,
   getVisionStatus,
   VisionKeyMissingError,
   type UploadedDocPart,
@@ -30,7 +30,7 @@ const ALLOWED_MIMES = new Set([
   "image/webp",
   "application/pdf",
 ]);
-const MAX_FILES = 6;
+const MAX_FILES = 8;
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
 
 async function loadRestaurantCatalog(
@@ -228,22 +228,25 @@ export async function POST(req: Request) {
       parts.push({ name: file.name, mime: sig.detectedMime || mime, bytes });
     }
 
+    const mode = form.get("mode") === "combined" ? "combined" : "separate";
+
     const catalog = await loadRestaurantCatalog(
       tenant.restaurantId,
       form.get("catalog"),
     );
 
-    const result = await extractPurchaseDocument(parts, catalog);
+    const documents = await extractPurchaseDocuments(parts, catalog, { mode });
     const updatedQuota = await incrementQuotaForRestaurant(
       tenant.restaurantId,
-      1,
+      documents.length,
       parts.length,
       quota.cuota_limite,
     );
 
     return NextResponse.json({
-      ...result,
+      documents,
       quota: updatedQuota,
+      ...(documents[0] ?? {}),
     });
   } catch (err) {
     if (err instanceof VisionKeyMissingError) {

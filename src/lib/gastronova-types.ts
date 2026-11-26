@@ -154,6 +154,7 @@ export interface PurchaseDoc {
   number: string;
   supplier: string;
   supplierNameRaw?: string;
+  supplierTaxRaw?: string;
   date: string;
   dueDate?: string;
   type: "Albarán" | "Factura" | "Abono";
@@ -167,6 +168,7 @@ export interface PurchaseDoc {
   printedBase?: number;
   printedTotal?: number;
   extractionMeta?: ExtractionMeta;
+  batchGroupId?: string;
   subDocuments?: ExtractedDocResult[];
 }
 
@@ -179,6 +181,7 @@ export interface ExtractedDocResult {
   printedBase?: number;
   printedTotal?: number;
   extractionMeta: ExtractionMeta;
+  sourceFileIndexes?: number[];
   matchedNewSupplier?: {
     name: string;
     tax?: string;

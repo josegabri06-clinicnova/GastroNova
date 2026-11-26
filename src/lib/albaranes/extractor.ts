@@ -34,7 +34,7 @@ export function getVisionStatus() {
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || "";
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
   const forced = process.env.ALBARAN_VISION_PROVIDER?.trim().toLowerCase();
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
   if (forced === "anthropic" && anthropicKey) {
     return {
@@ -71,33 +71,48 @@ export function getVisionStatus() {
   };
 }
 
-function buildVisionPrompt(ctx: RestaurantExtractorContext): string {
+function buildVisionPrompt(
+  ctx: RestaurantExtractorContext,
+  options?: { singleDocMode?: boolean; fileName?: string },
+): string {
   const suppliersList = ctx.suppliers.length
     ? ctx.suppliers.map((s) => `- ${s.name} (CIF: ${s.tax || "N/D"})`).join("\n")
-    : "- (Catálogo de proveedores aún vacío: extrae el nombre comercial y CIF del documento)";
+    : "- (Catálogo de proveedores aún vacío: extrae el nombre comercial y CIF del emisor del documento)";
   const productsList = ctx.products.length
     ? ctx.products
-        .slice(0, 60)
+        .slice(0, 80)
         .map((p) => `- [${p.sku ?? p.id}] ${p.name} (${p.unit}, IVA ${p.tax}%)`)
         .join("\n")
     : "- (Catálogo de materias primas aún vacío: extrae nombre exacto, unidad e IVA)";
 
   const nifNote = ctx.restaurantTax
-    ? ` (NIF cliente: ${ctx.restaurantTax}, NO confundir el CIF del cliente con el CIF del proveedor)`
+    ? ` (NIF cliente: ${ctx.restaurantTax}, NO confundir el CIF del cliente con el CIF del proveedor emisor)`
     : "";
 
-  return `Eres el motor OCR y contable del restaurante "${ctx.restaurantName}"${nifNote}.
-Extrae TODOS los datos fiscales y líneas de producto del albarán o factura adjunto (puede venir en múltiples páginas, rotado 90° en papel matricial o ser un PDF escaneado).
+  const scopeInstruction = options?.singleDocMode
+    ? `ALCANCE DE ESTE ARCHIVO (${options.fileName || "documento"}): Estás leyendo UN archivo concreto. NO omitas ninguna línea ni resumas tablas. Si este archivo contiene varias páginas del mismo documento, únelo en un único objeto. SOLO devuelve un array de varios objetos si dentro del mismo PDF hay albaranes o facturas claramente distintos con diferente número o proveedor.`
+    : `ALCANCE MULTIPÁGINA: Todas las imágenes adjuntas forman parte de un único documento continuo (varias páginas). Extrae TODAS las líneas de TODAS las páginas en orden sin omitir ni una sola fila, y unifícalas en un único objeto con la Base Imponible y Total impresos en el pie final.`;
 
-REGLAS CRÍTICAS DE EXTRACCIÓN:
-1. DEDUPLICACIÓN: Algunos PDFs escaneados muestran el mismo albarán DOS VECES en una misma página ("RECIBÍ CONFORME" arriba y "COPIA PARA EL CLIENTE" abajo). Extrae las líneas UNA SOLA VEZ.
-2. CANTIDADES FRACCIONADAS: Si una cantidad dice "2,724/5" o "6,45/6,65", el primer número es la cantidad ENTREGADA (2.724 o 6.45) y el segundo es el pedido; usa siempre el ENTREGADO como "qty".
-3. PAPEL ROTADO / MATRICIAL: No confundas la columna Lote (ej. "10022027") con la columna Precio (ej. "6,770").
-4. DESCUENTOS Y PROMOS: Lee el porcentaje de descuento aunque no lleve símbolo "%" (ej. "24,9" o "48,0"). Si hay una línea con precio 0,001 o sin importe como bonificación/obsequio, inclúyela con printedLineTotal: 0 y nota "Bonificación".
-5. RUIDO VS CARGOS REALES: Omite de "lines" las filas informativas sin importe real como horarios ("9.30 HORAS"), cabeceras vacías o anotaciones manuscritas de envases vacíos recogidos, poniéndolas en "ignoredNotes". PERO SÍ incluye cargos facturados reales (ej. "ALBARAN 1,00 €" o portes) con su IVA.
-98: 6. MULTI-IVA, SUJETO PASIVO Y TOTALES: Captura el tipo de IVA exacto de CADA línea (0%, 4%, 10% o 21%). Si la factura es de un proveedor extranjero, exenta o con inversión del sujeto pasivo ("Reverse charge", "0% VAT/IVA"), pon "tax": 0. Captura siempre "printedBase" (Subtotal / Base Imponible) y "printedTotal" (Total final / Amount due / Total pagado) del pie del documento.
-99: 7. MÚLTIPLES IMÁGENES O DOCUMENTOS: Si las imágenes corresponden a páginas del mismo albarán o a varios albaranes distintos, extrae todas las líneas sin omitir ninguna. Puedes devolver un único documento unificado o un array de documentos [ { number, type, date, supplierName, lines: [...] }, ... ], incluyendo siempre el array "lines" en cada uno.
-100: 8. FACTURAS DE SERVICIOS, SUMINISTROS O SOFTWARE (NO ALIMENTACIÓN): Si el documento es de luz, agua, alquiler, telecomunicaciones, gestoría o SaaS (por ejemplo Vercel, Stripe, Iberdrola), extrae cada concepto facturado con "qty": 1, "unit": "srv" y "price": importe unitario (o el neto de esa línea). Respeta descuentos o créditos globales como valor negativo si aplican, o refleja el importe real de cada concepto cobrado aunque la moneda impresa sea USD ($) o EUR (€). Asegúrate de devolver "date" SIEMPRE en formato YYYY-MM-DD incluso si el original dice "Nov 24, 2026".
+  return `Eres el motor OCR y contable de precisión milimétrica del restaurante "${ctx.restaurantName}"${nifNote}.
+Extrae TODOS los datos fiscales y TODAS las líneas de producto del albarán o factura adjunto (puede estar inclinado, rotado 90°, ser foto de móvil o PDF escaneado).
+
+${scopeInstruction}
+
+REGLAS CRÍTICAS DE EXTRACCIÓN AL MILÍMETRO:
+1. PROHIBIDO OMITIR LÍNEAS: Lee cada fila desde la primera hasta la última, incluidas páginas de continuación, cargos pequeños ("ALBARAN 1,00 €", portes, envases, punto verde) y descuentos globales.
+2. DEDUPLICACIÓN: Si una misma página muestra copia doble idéntica arriba y abajo ("RECIBÍ CONFORME" + "COPIA PARA EL CLIENTE"), extrae las líneas UNA SOLA VEZ.
+3. COLUMNAS DE CANTIDAD, PESO, BULTOS Y PRECIO (MAKRO / MAYORISTAS ESPAÑOLES):
+   - En facturas de hostelería suele haber columnas de Bultos/Uds, Contenido, Peso Neto (kg), Precio Tarifa, Dto %, Importe Neto e IVA.
+   - Comprueba SIEMPRE la igualdad matemática de CADA línea antes de escribir el JSON:
+     qty * price * (1 - discount / 100) ≈ printedLineTotal (Importe Neto / Base línea antes de IVA).
+   - Si el importe impreso resulta de multiplicar el Peso Neto (ej. 5,400 kg) × Precio/kg, usa "qty": 5.4 y "unit": "kg". Si resulta de multiplicar Bultos/Unidades (ej. 10 uds) × Precio/ud (8,77 €), usa "qty": 10 y "unit": "ud".
+   - Usa hasta 3 decimales en "qty" (ej. 2.724) y hasta 4 decimales en "price" si la tarifa lo requiere.
+4. CANTIDADES FRACCIONADAS: Si una cantidad impresa dice "2,724/5" o "6,45/6,65", usa SIEMPRE el número entregado (el primero: 2.724 o 6.45) en "qty".
+5. PAPEL ROTADO / MATRICIAL: No confundas la columna Lote / Caducidad (ej. "10022027") con la columna Precio o Cantidad.
+6. DESCUENTOS Y PROMOS: Lee el porcentaje de descuento aunque no lleve "%". Si una fila tiene coste 0 (bonificación/obsequio), inclúyela con "price": 0, "printedLineTotal": 0 y nota "Bonificación".
+7. VERIFICACIÓN DE CUADRE OBLIGATORIA: Suma mentalmente la base de todas tus líneas extraídas + el IVA por tramos (4%, 10%, 21%, 0%, 5%) y asegúrate de que coincida con "printedBase" y "printedTotal" del pie del documento. Si falta algún céntimo o euro, relee las líneas por si omitiste alguna fila o confundiste "Importe" con "Precio".
+8. PROVEEDOR REAL EMISOR: Lee el logotipo, razón social y CIF/NIF de QUIEN EMITE la factura o albarán ("supplierName", "supplierTax"). Nunca pongas al restaurante cliente como proveedor.
+9. SERVICIOS / SUMINISTROS: Si es luz, agua, alquiler o SaaS (Vercel, Iberdrola, etc.), extrae cada concepto con "qty": 1, "unit": "srv", "price": importe neto y su IVA real (0% si es inversión sujeto pasivo / extranjero). Fecha SIEMPRE en YYYY-MM-DD.
 
 Proveedores conocidos del restaurante:
 ${suppliersList}
@@ -105,10 +120,10 @@ ${suppliersList}
 Muestra de materias primas frecuentes en catálogo:
 ${productsList}
 
-Devuelve ÚNICAMENTE un JSON válido con esta estructura exacta (sin markdown ni texto extra):
+Devuelve ÚNICAMENTE JSON válido (un objeto, o array de objetos si un PDF trae múltiples documentos independientes), sin markdown ni texto extra:
 {
   "number": "string",
-  "type": "Albarán" | "Factura",
+  "type": "Albarán" | "Factura" | "Abono",
   "date": "YYYY-MM-DD",
   "supplierName": "string",
   "supplierTax": "string",
@@ -119,7 +134,7 @@ Devuelve ÚNICAMENTE un JSON válido con esta estructura exacta (sin markdown ni
     {
       "sku": "string",
       "name": "string",
-      "qty": number | string,
+      "qty": number,
       "unit": "string",
       "price": number,
       "discount": number,
@@ -235,7 +250,7 @@ function normalizeRawDocument(doc: any): RawExtractedDocument {
   };
 }
 
-function parseJsonResponse(text: string): RawExtractedDocument {
+function parseJsonResponseList(text: string): RawExtractedDocument[] {
   const cleaned = text
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
@@ -247,79 +262,7 @@ function parseJsonResponse(text: string): RawExtractedDocument {
     if (parsed.length === 0) {
       throw new Error("El modelo de visión devolvió una lista vacía.");
     }
-    if (parsed.length === 1 && parsed[0]) {
-      return normalizeRawDocument(parsed[0]);
-    }
-
-    const normalizedDocs: RawExtractedDocument[] = [];
-    const allLines: RawExtractedDocument["lines"] = [];
-    const allNotes: string[] = [];
-    let sumBase = 0;
-    let sumTotal = 0;
-    let hasBase = false;
-    let hasTotal = false;
-
-    parsed.forEach((doc: any, idx: number) => {
-      const norm = normalizeRawDocument(doc);
-      const taggedLines = (norm.lines || []).map((l) => ({
-        ...l,
-        docIndex: idx,
-        docNumber: norm.number,
-        supplierName: norm.supplierName,
-        pageIndex: idx + 1,
-      }));
-      norm.lines = taggedLines;
-      normalizedDocs.push(norm);
-      allLines.push(...taggedLines);
-      if (Array.isArray(norm.ignoredNotes)) allNotes.push(...norm.ignoredNotes);
-      if (typeof norm.printedBase === "number" && !isNaN(norm.printedBase)) {
-        sumBase += norm.printedBase;
-        hasBase = true;
-      }
-      if (typeof norm.printedTotal === "number" && !isNaN(norm.printedTotal)) {
-        sumTotal += norm.printedTotal;
-        hasTotal = true;
-      }
-    });
-
-    const primary = normalizedDocs[0] || normalizeRawDocument({});
-    const docNumbers = [
-      ...new Set(
-        normalizedDocs.map((d) => String(d?.number || "").trim()).filter(Boolean),
-      ),
-    ];
-    const suppliers = [
-      ...new Set(
-        normalizedDocs
-          .map((d) => String(d?.supplierName || "").trim())
-          .filter(Boolean),
-      ),
-    ];
-
-    return {
-      number: docNumbers.join(" + ") || primary.number || "LOTE-MULTI",
-      type: normalizedDocs.some((d) =>
-        String(d?.type || "").toLowerCase().includes("factura"),
-      )
-        ? "Factura"
-        : "Albarán",
-      date: primary.date || new Date().toISOString().slice(0, 10),
-      supplierName:
-        suppliers.length === 1
-          ? suppliers[0]
-          : primary.supplierName || "Varios proveedores",
-      supplierTax: primary.supplierTax || "",
-      printedBase: hasBase ? Number(sumBase.toFixed(2)) : (primary.printedBase ?? null),
-      printedTotal: hasTotal
-        ? Number(sumTotal.toFixed(2))
-        : (primary.printedTotal ?? null),
-      ignoredNotes: allNotes,
-      lines: allLines,
-      extraWarnings: [
-        `Se detectaron y consolidaron ${normalizedDocs.length} documentos en esta extracción (${docNumbers.join(", ")}).`,
-      ],
-      subDocs: normalizedDocs,
-    };
+    return parsed.map((doc) => normalizeRawDocument(doc));
   }
 
   if (parsed && typeof parsed === "object") {
@@ -328,11 +271,51 @@ function parseJsonResponse(text: string): RawExtractedDocument {
       (parsed as any).albaranes ||
       (parsed as any).facturas;
     if (Array.isArray(list) && list.length > 0) {
-      return parseJsonResponse(JSON.stringify(list));
+      return list.map((doc: any) => normalizeRawDocument(doc));
     }
   }
 
-  return normalizeRawDocument(parsed);
+  return [normalizeRawDocument(parsed)];
+}
+
+function mergeRawDocuments(docs: RawExtractedDocument[]): RawExtractedDocument {
+  if (docs.length === 1) return docs[0];
+  const primary = docs[0];
+  const docNumbers = [
+    ...new Set(docs.map((d) => String(d.number || "").trim()).filter(Boolean)),
+  ];
+  const suppliers = [
+    ...new Set(
+      docs.map((d) => String(d.supplierName || "").trim()).filter(Boolean),
+    ),
+  ];
+  const allLines = docs.flatMap((d) => d.lines || []);
+  const allNotes = docs.flatMap((d) => d.ignoredNotes || []);
+  let sumBase = 0;
+  let sumTotal = 0;
+  let hasBase = false;
+  let hasTotal = false;
+
+  for (const d of docs) {
+    if (typeof d.printedBase === "number" && !isNaN(d.printedBase)) {
+      sumBase += d.printedBase;
+      hasBase = true;
+    }
+    if (typeof d.printedTotal === "number" && !isNaN(d.printedTotal)) {
+      sumTotal += d.printedTotal;
+      hasTotal = true;
+    }
+  }
+
+  return {
+    ...primary,
+    number: docNumbers.join(" + ") || primary.number,
+    supplierName: suppliers.length === 1 ? suppliers[0] : primary.supplierName,
+    printedBase: hasBase ? Number(sumBase.toFixed(2)) : primary.printedBase,
+    printedTotal: hasTotal ? Number(sumTotal.toFixed(2)) : primary.printedTotal,
+    ignoredNotes: allNotes,
+    lines: allLines,
+  };
 }
 
 async function callGeminiVisionText(
@@ -341,7 +324,9 @@ async function callGeminiVisionText(
   apiKey: string,
   model: string,
 ): Promise<{ rawText: string; usedModel: string }> {
-  const candidates = [...new Set([model, "gemini-3.8-flash", "gemini-flash-latest"])];
+  const candidates = [
+    ...new Set([model, "gemini-2.5-flash", "gemini-flash-latest"]),
+  ];
   const contentsParts = [
     ...parts.map((p) => ({
       inlineData: {
@@ -362,6 +347,7 @@ async function callGeminiVisionText(
         contents: [{ role: "user", parts: contentsParts }],
         generationConfig: {
           temperature: 0,
+          maxOutputTokens: 8192,
           responseMimeType: "application/json",
         },
       }),
@@ -729,31 +715,45 @@ function parseDigitalPdfGeneric(
   };
 }
 
-export async function extractPurchaseDocument(
-  parts: UploadedDocPart[],
+async function extractSingleFileGroup(
+  fileParts: UploadedDocPart[],
+  sourceFileIndexes: number[],
   ctx: RestaurantExtractorContext,
-  fallbackDate = new Date().toISOString().slice(0, 10),
-): Promise<ExtractedDocResult> {
-  if (!parts.length) {
-    throw new Error("No se ha recibido ningún archivo.");
-  }
-
+  fallbackDate: string,
+  singleDocMode: boolean,
+): Promise<ExtractedDocResult[]> {
   const status = getVisionStatus();
-  const prompt = buildVisionPrompt(ctx);
+  const prompt = buildVisionPrompt(ctx, {
+    singleDocMode,
+    fileName: fileParts.map((p) => p.name).join(", "),
+  });
 
   if (status.configured) {
-    const { rawText, provider, usedModel } = await runVisionJsonPrompt(parts, prompt);
-    const raw = parseJsonResponse(rawText);
-    return reconcileExtraction(
-      raw,
-      { suppliers: ctx.suppliers, products: ctx.products },
-      provider,
-      fallbackDate,
-      usedModel,
+    const { rawText, provider, usedModel } = await runVisionJsonPrompt(
+      fileParts,
+      prompt,
     );
+    const parsedDocs = parseJsonResponseList(rawText);
+    const docsToReconcile = singleDocMode
+      ? parsedDocs
+      : [mergeRawDocuments(parsedDocs)];
+
+    return docsToReconcile.map((raw) => {
+      const reconciled = reconcileExtraction(
+        raw,
+        { suppliers: ctx.suppliers, products: ctx.products },
+        provider,
+        fallbackDate,
+        usedModel,
+      );
+      return {
+        ...reconciled,
+        sourceFileIndexes,
+      };
+    });
   }
 
-  for (const part of parts) {
+  for (const part of fileParts) {
     if (part.mime === "application/pdf") {
       const pdfText = extractDigitalPdfText(part.bytes);
       const parsedPdf = parseDigitalPdfGeneric(pdfText, ctx);
@@ -762,12 +762,13 @@ export async function extractPurchaseDocument(
           ...(parsedPdf.extraWarnings ?? []),
           "PDF digital leído mediante extracción nativa de texto (configura GEMINI_API_KEY para visión multimodal completa).",
         ];
-        return reconcileExtraction(
+        const reconciled = reconcileExtraction(
           parsedPdf,
           { suppliers: ctx.suppliers, products: ctx.products },
           "pdf-text",
           fallbackDate,
         );
+        return [{ ...reconciled, sourceFileIndexes }];
       }
       throw new VisionKeyMissingError(
         `El PDF «${part.name}» está escaneado (sin capa de texto) y falta GEMINI_API_KEY en .env.local.`,
@@ -778,4 +779,56 @@ export async function extractPurchaseDocument(
   throw new VisionKeyMissingError(
     "No hay clave de Visión IA (GEMINI_API_KEY) configurada en .env.local.",
   );
+}
+
+/**
+ * Extracts one or more purchase documents.
+ * In "separate" mode (default), every uploaded file gets its own dedicated Vision call
+ * and maps strictly 1:1 to its own supplier, number, lines, totals, and source file.
+ * In "combined" mode, all uploaded files are treated as pages of a single document.
+ */
+export async function extractPurchaseDocuments(
+  parts: UploadedDocPart[],
+  ctx: RestaurantExtractorContext,
+  options?: {
+    mode?: "separate" | "combined";
+    fallbackDate?: string;
+  },
+): Promise<ExtractedDocResult[]> {
+  if (!parts.length) {
+    throw new Error("No se ha recibido ningún archivo.");
+  }
+
+  const mode = options?.mode ?? "separate";
+  const fallbackDate = options?.fallbackDate ?? new Date().toISOString().slice(0, 10);
+
+  if (mode === "combined" || parts.length === 1) {
+    return extractSingleFileGroup(
+      parts,
+      parts.map((_, idx) => idx),
+      ctx,
+      fallbackDate,
+      parts.length === 1,
+    );
+  }
+
+  const perFileResults = await Promise.all(
+    parts.map((part, fileIdx) =>
+      extractSingleFileGroup([part], [fileIdx], ctx, fallbackDate, true),
+    ),
+  );
+
+  return perFileResults.flat();
+}
+
+export async function extractPurchaseDocument(
+  parts: UploadedDocPart[],
+  ctx: RestaurantExtractorContext,
+  fallbackDate = new Date().toISOString().slice(0, 10),
+): Promise<ExtractedDocResult> {
+  const docs = await extractPurchaseDocuments(parts, ctx, {
+    mode: "combined",
+    fallbackDate,
+  });
+  return docs[0];
 }

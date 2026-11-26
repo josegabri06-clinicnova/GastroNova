@@ -13,6 +13,7 @@ import {
   money,
   taxBreakdown,
 } from "@/lib/albaranes/calculations";
+import { persistValidatedDocuments } from "@/lib/albaranes/catalog-sync";
 import {
   createDocumentsZip,
   downloadAccountingExcel,
@@ -93,9 +94,14 @@ function DocumentOriginalViewer({
           if (blob) {
             const url = URL.createObjectURL(blob);
             urls.push(url);
+            const fallbackName = doc.filenames?.[i] || doc.files?.[i] || "";
+            const inferredMime =
+              doc.mimes?.[i] ||
+              blob.type ||
+              (fallbackName.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
             resolved.push({
               url,
-              mime: doc.mimes?.[i] || blob.type || "image/jpeg",
+              mime: inferredMime,
               name: doc.filenames?.[i] || `Página ${i + 1}`,
             });
           }
@@ -240,6 +246,7 @@ export default function AlbaranesPage() {
     saveDocument,
     deleteDocuments,
     upsertSupplier,
+    upsertProduct,
   } = useRestaurant();
 
   const [activeTab, setActiveTab] = useState<"bandeja" | "gastos" | "gestoria">("bandeja");
@@ -252,6 +259,7 @@ export default function AlbaranesPage() {
   // Upload & Gemini extraction modal
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [uploadMode, setUploadMode] = useState<"separate" | "combined">("separate");
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState("");
   const [compressInfo, setCompressInfo] = useState("");
@@ -263,13 +271,44 @@ export default function AlbaranesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  // Workbench review modal
-  const [draft, setDraft] = useState<PurchaseDoc | null>(null);
+  // Workbench review modal (supports 1 doc or N docs side-by-side / consolidated)
+  const [batchDrafts, setBatchDrafts] = useState<PurchaseDoc[]>([]);
+  const [activeDraftIdx, setActiveDraftIdx] = useState(0);
+  const [workbenchView, setWorkbenchView] = useState<"single" | "combined">("single");
+  const [savingBatch, setSavingBatch] = useState(false);
   const [draftError, setDraftError] = useState("");
   const [mobileDraftTab, setMobileDraftTab] = useState<"lines" | "original">("lines");
   const [showWarnings, setShowWarnings] = useState(false);
   const [toast, setToast] = useState("");
   const [isExporting, setIsExporting] = useState(false);
+
+  const draft = batchDrafts[activeDraftIdx] ?? null;
+
+  const setDraft = (next: PurchaseDoc | null) => {
+    if (!next) {
+      setBatchDrafts([]);
+      setActiveDraftIdx(0);
+      setWorkbenchView("single");
+      return;
+    }
+    setBatchDrafts((prev) =>
+      prev.length
+        ? prev.map((d, i) => (i === activeDraftIdx ? next : d))
+        : [next],
+    );
+  };
+
+  const openWorkbenchDocs = (docs: PurchaseDoc[], view: "single" | "combined" = "single") => {
+    const cloned = docs.map((d) => ({
+      ...d,
+      lines: d.lines.map((l) => ({ ...l })),
+    }));
+    setBatchDrafts(cloned);
+    setActiveDraftIdx(0);
+    setWorkbenchView(cloned.length > 1 ? view : "single");
+    setDraftError("");
+    setMobileDraftTab("lines");
+  };
 
   const fileThumbs = useMemo(
     () =>
@@ -358,7 +397,7 @@ export default function AlbaranesPage() {
       }
       valid.push(f);
     }
-    setUploadFiles((prev) => [...prev, ...valid].slice(0, 6));
+    setUploadFiles((prev) => [...prev, ...valid].slice(0, 8));
     setExtractError("");
   };
 
@@ -378,6 +417,7 @@ export default function AlbaranesPage() {
 
       const form = new FormData();
       form.append("restaurantId", String(activeLocationId));
+      form.append("mode", uploadFiles.length > 1 ? uploadMode : "separate");
       form.append(
         "catalog",
         JSON.stringify({ suppliers: ops.suppliers, products: ops.products }),
@@ -396,17 +436,23 @@ export default function AlbaranesPage() {
 
       if (data.quota) setAiQuota(data.quota);
 
-      const extracted = data as ExtractedDocResult;
-      const docId = `doc-${Date.now()}`;
+      const extractedList: ExtractedDocResult[] =
+        Array.isArray(data.documents) && data.documents.length
+          ? data.documents
+          : [data as ExtractedDocResult];
+
+      const batchId = `batch-${Date.now()}`;
+      const uploadStamp = Date.now();
+      const storedIds: string[] = [];
       const storedMimes: string[] = [];
       const storedNames: string[] = [];
 
-      // Try private Supabase Storage first, keep local IndexedDB as cache
-      let storedIds: string[] = [];
+      // Upload all original files to private Supabase Storage + local cache once
+      let remotePaths: string[] = [];
       try {
         const upForm = new FormData();
         upForm.append("restaurantId", String(activeLocationId));
-        upForm.append("docId", docId);
+        upForm.append("docId", `doc-${uploadStamp}`);
         optimizedFiles.forEach((f) => upForm.append("files", f));
         const upRes = await authFetch("/api/albaranes/file", {
           method: "POST",
@@ -414,49 +460,71 @@ export default function AlbaranesPage() {
         });
         if (upRes.ok) {
           const upJson = await upRes.json();
-          if (Array.isArray(upJson.paths)) storedIds = upJson.paths;
+          if (Array.isArray(upJson.paths)) remotePaths = upJson.paths;
         }
       } catch {}
 
       for (let i = 0; i < optimizedFiles.length; i++) {
-        const fid = storedIds[i] || `${docId}-${i}`;
-        if (!storedIds[i]) storedIds.push(fid);
+        const fid = remotePaths[i] || `doc-${uploadStamp}-${i}`;
+        storedIds.push(fid);
         await saveLocalOriginalFile(fid, optimizedFiles[i]).catch(() => {});
         storedMimes.push(optimizedFiles[i].type || "image/jpeg");
         storedNames.push(optimizedFiles[i].name);
       }
 
-      const alerts = detectPriceAlerts(extracted.lines, extracted.supplier, ops, 5);
-      const newDoc: PurchaseDoc = {
-        id: docId,
-        number: extracted.number,
-        supplier: extracted.supplier,
-        supplierNameRaw: extracted.matchedNewSupplier?.name,
-        date: extracted.date,
-        type: extracted.type,
-        status: "Pendiente de revisión",
-        lines: extracted.lines,
-        printedBase: extracted.printedBase,
-        printedTotal: extracted.printedTotal,
-        extractionMeta: {
-          ...extracted.extractionMeta,
-          priceAlerts: alerts,
-        },
-        history: [
-          `${activeStaff.nombre} · Extracción IA (${extracted.extractionMeta.engine}, confianza ${extracted.extractionMeta.confidence}%)`,
-        ],
-        files: storedIds,
-        mimes: storedMimes,
-        filenames: storedNames,
-        subDocuments: extracted.subDocuments,
-      };
+      const persistedBatch: PurchaseDoc[] = [];
 
-      await saveDocument(newDoc);
+      for (let dIdx = 0; dIdx < extractedList.length; dIdx++) {
+        const extracted = extractedList[dIdx];
+        const fileIdxs =
+          extracted.sourceFileIndexes?.length
+            ? extracted.sourceFileIndexes
+            : extractedList.length === optimizedFiles.length
+              ? [dIdx]
+              : optimizedFiles.map((_, idx) => idx);
+
+        const docFiles = fileIdxs.map((idx) => storedIds[idx]).filter(Boolean);
+        const docMimes = fileIdxs.map((idx) => storedMimes[idx]).filter(Boolean);
+        const docNames = fileIdxs.map((idx) => storedNames[idx]).filter(Boolean);
+
+        const alerts = detectPriceAlerts(extracted.lines, extracted.supplier, ops, 5);
+        const candidateDoc: PurchaseDoc = {
+          id: `doc-${uploadStamp}-${dIdx}`,
+          number: extracted.number,
+          supplier: extracted.supplier,
+          supplierNameRaw: extracted.matchedNewSupplier?.name,
+          supplierTaxRaw: extracted.matchedNewSupplier?.tax,
+          date: extracted.date,
+          type: extracted.type,
+          status: "Pendiente de revisión",
+          lines: extracted.lines,
+          printedBase: extracted.printedBase,
+          printedTotal: extracted.printedTotal,
+          extractionMeta: {
+            ...extracted.extractionMeta,
+            priceAlerts: alerts,
+          },
+          history: [
+            `${activeStaff.nombre} · Extracción IA (${extracted.extractionMeta.engine}, confianza ${extracted.extractionMeta.confidence}%)`,
+          ],
+          files: docFiles,
+          mimes: docMimes,
+          filenames: docNames,
+          batchGroupId: extractedList.length > 1 ? batchId : undefined,
+        };
+
+        const savedDoc = await saveDocument(candidateDoc);
+        persistedBatch.push(savedDoc);
+      }
+
       setUploadOpen(false);
       setUploadFiles([]);
-      setDraft({ ...newDoc, lines: newDoc.lines.map((l) => ({ ...l })) });
-      setDraftError("");
-      showToast("Documento leído con Gemini Vision. Revisa las líneas y valida.");
+      openWorkbenchDocs(persistedBatch, "single");
+      showToast(
+        persistedBatch.length > 1
+          ? `${persistedBatch.length} documentos leídos por separado. Revísalos individualmente o en Vista conjunta.`
+          : "Documento leído con Gemini Vision. Revisa las líneas y valida.",
+      );
     } catch (err) {
       setExtractError(
         err instanceof Error ? err.message : "No se pudo procesar el documento.",
@@ -478,36 +546,104 @@ export default function AlbaranesPage() {
   }, [draft, ops.documents]);
 
   const handleSaveDraft = async (nextStatus: PurchaseDoc["status"]) => {
-    if (!draft) return;
-    if (nextStatus === "Validado" && duplicateExists) {
+    if (!draft || savingBatch) return;
+    if ((nextStatus === "Validado" || nextStatus === "Pagado") && duplicateExists) {
       setDraftError(
         "Ya existe otro documento validado o registrado con este mismo proveedor, tipo y número.",
       );
       return;
     }
 
-    const updated: PurchaseDoc = {
-      ...draft,
-      number: draft.number.trim() || "S/N",
-      status: nextStatus,
-      history: [
-        ...draft.history,
-        `${activeStaff.nombre} · ${nextStatus} · ${money(docTotal(draft))}`,
-      ],
-    };
-    await saveDocument(updated);
-    setDraft(null);
+    setSavingBatch(true);
+    try {
+      const res = await persistValidatedDocuments({
+        docs: [draft],
+        nextStatus,
+        ops,
+        staffName: activeStaff.nombre,
+        upsertSupplier,
+        upsertProduct,
+        saveDocument,
+      });
+      const savedDoc = res.savedDocs[0];
+      const nextBatch = batchDrafts.map((d, idx) =>
+        idx === activeDraftIdx ? savedDoc : d,
+      );
+
+      setDraftError("");
+      const syncNotes: string[] = [];
+      if (res.createdSuppliersCount > 0) {
+        syncNotes.push(`${res.createdSuppliersCount} proveedor nuevo`);
+      }
+      if (res.createdProductsCount > 0) {
+        syncNotes.push(`${res.createdProductsCount} producto(s) al catálogo`);
+      }
+      const extraMsg = syncNotes.length ? ` · Guardado: ${syncNotes.join(" y ")}` : "";
+
+      if (nextBatch.length > 1 && (nextStatus === "Validado" || nextStatus === "Pagado")) {
+        const nextPendingIdx = nextBatch.findIndex(
+          (d, i) => i !== activeDraftIdx && d.status !== "Validado" && d.status !== "Pagado",
+        );
+        if (nextPendingIdx >= 0) {
+          setBatchDrafts(nextBatch);
+          setActiveDraftIdx(nextPendingIdx);
+          showToast(
+            `${savedDoc.number} validado${extraMsg}. Pasando al siguiente documento.`,
+          );
+          return;
+        }
+      }
+
+      setBatchDrafts([]);
+      setActiveDraftIdx(0);
+      showToast(
+        `Documento ${savedDoc.number} guardado como ${nextStatus.toLowerCase()}${extraMsg}.`,
+      );
+    } finally {
+      setSavingBatch(false);
+    }
+  };
+
+  const handleValidateBatch = async (
+    targetDocs: PurchaseDoc[],
+    nextStatus: "Validado" | "Pagado",
+    closeModal: boolean,
+  ) => {
+    if (!targetDocs.length || savingBatch) return;
+    setSavingBatch(true);
     setDraftError("");
-    showToast(`Documento ${updated.number} guardado como ${nextStatus.toLowerCase()}.`);
+    try {
+      const res = await persistValidatedDocuments({
+        docs: targetDocs,
+        nextStatus,
+        ops,
+        staffName: activeStaff.nombre,
+        upsertSupplier,
+        upsertProduct,
+        saveDocument,
+      });
+      if (closeModal) {
+        setBatchDrafts([]);
+        setActiveDraftIdx(0);
+        setWorkbenchView("single");
+      } else {
+        setBatchDrafts(res.savedDocs);
+      }
+      showToast(
+        `${res.savedDocs.length} doc(s) marcados como ${nextStatus.toLowerCase()} · ${res.createdSuppliersCount} proveedor(es) y ${res.createdProductsCount} producto(s) guardados en catálogo.`,
+      );
+    } finally {
+      setSavingBatch(false);
+    }
   };
 
   const handleQuickCreateSupplier = async () => {
     if (!draft?.supplierNameRaw) return;
-    const newSup: SupplierRecord = {
+    const persistedSup = await upsertSupplier({
       id: `sup-${Date.now()}`,
       name: draft.supplierNameRaw,
       legal: draft.supplierNameRaw,
-      tax: "",
+      tax: draft.supplierTaxRaw || "",
       phone: "",
       email: "",
       category: "General",
@@ -515,10 +651,9 @@ export default function AlbaranesPage() {
       terms: "30 días",
       notes: "Alta rápida desde lectura de albarán IA.",
       active: true,
-    };
-    await upsertSupplier(newSup);
-    setDraft({ ...draft, supplier: newSup.id });
-    showToast(`Proveedor «${newSup.name}» creado y vinculado.`);
+    });
+    setDraft({ ...draft, supplier: persistedSup.id });
+    showToast(`Proveedor «${persistedSup.name}» guardado en directorio.`);
   };
 
   const handleExportZip = async () => {
@@ -547,6 +682,45 @@ export default function AlbaranesPage() {
   const draftTotalVal = draftBreakdown?.total ?? 0;
   const draftDelta =
     draft?.printedTotal !== undefined ? cents(draftTotalVal - draft.printedTotal) : 0;
+
+  const filteredSummary = useMemo(() => {
+    return filteredDocs.reduce(
+      (acc, d) => {
+        const b = taxBreakdown(d);
+        acc.base += b.baseTotal;
+        acc.tax += b.taxTotal;
+        acc.total += b.total;
+        return acc;
+      },
+      { base: 0, tax: 0, total: 0 },
+    );
+  }, [filteredDocs]);
+
+  const batchSummary = useMemo(() => {
+    if (!batchDrafts.length) {
+      return { base: 0, tax: 0, total: 0, lineCount: 0, supplierCount: 0 };
+    }
+    const suppliers = new Set<string>();
+    let base = 0;
+    let tax = 0;
+    let total = 0;
+    let lineCount = 0;
+    for (const d of batchDrafts) {
+      const b = taxBreakdown(d);
+      base += b.baseTotal;
+      tax += b.taxTotal;
+      total += b.total;
+      lineCount += d.lines.length;
+      suppliers.add(supplierName(d.supplier, d.supplierNameRaw));
+    }
+    return {
+      base: cents(base),
+      tax: cents(tax),
+      total: cents(total),
+      lineCount,
+      supplierCount: suppliers.size,
+    };
+  }, [batchDrafts, ops.suppliers]);
 
   return (
     <div className="w-full space-y-6 font-sans">
@@ -709,12 +883,49 @@ export default function AlbaranesPage() {
           </div>
         </div>
 
+        {filteredDocs.length > 0 && (
+          <div className="px-4 py-2 bg-[#FAFAFA] border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2 text-xs text-[#52525B]">
+            <span>
+              Mostrando <strong className="text-[#18181B]">{filteredDocs.length}</strong> documento(s)
+            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span>Base: <strong className="text-[#18181B]">{money(filteredSummary.base)}</strong></span>
+              <span>IVA: <strong className="text-[#18181B]">{money(filteredSummary.tax)}</strong></span>
+              <span>Total: <strong className="text-[#183B6B]">{money(filteredSummary.total)}</strong></span>
+            </div>
+          </div>
+        )}
+
         {selectedIds.length > 0 && (
-          <div className="px-4 py-2.5 bg-[#EEF2F9] border-b border-[#D5E0F2] flex items-center justify-between text-xs">
+          <div className="px-4 py-2.5 bg-[#EEF2F9] border-b border-[#D5E0F2] flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-[#183B6B]">
               {selectedIds.length} documento(s) seleccionado(s)
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const chosen = filteredDocs.filter((d) => selectedIds.includes(d.id));
+                  if (chosen.length) {
+                    openWorkbenchDocs(chosen, chosen.length > 1 ? "combined" : "single");
+                  }
+                }}
+                className="px-2.5 py-1 rounded bg-[#183B6B] text-white font-medium cursor-pointer"
+              >
+                Ver juntos / Revisar lote
+              </button>
+              <button
+                type="button"
+                disabled={savingBatch}
+                onClick={async () => {
+                  const chosen = filteredDocs.filter((d) => selectedIds.includes(d.id));
+                  await handleValidateBatch(chosen, "Validado", true);
+                  setSelectedIds([]);
+                }}
+                className="px-2.5 py-1 rounded border border-[#183B6B] bg-white text-[#183B6B] font-medium cursor-pointer disabled:opacity-50"
+              >
+                ✓ Validar seleccionados
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedIds([])}
@@ -753,11 +964,7 @@ export default function AlbaranesPage() {
                     <button
                       key={doc.id}
                       type="button"
-                      onClick={() => {
-                        setDraft({ ...doc, lines: doc.lines.map((l) => ({ ...l })) });
-                        setDraftError("");
-                        setMobileDraftTab("lines");
-                      }}
+                      onClick={() => openWorkbenchDocs([doc], "single")}
                       className="w-full p-4 text-left hover:bg-[#FAFAFA] active:bg-[#F4F4F5] transition-colors space-y-2 cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -904,11 +1111,7 @@ export default function AlbaranesPage() {
                         <td className="p-3 text-right">
                           <button
                             type="button"
-                            onClick={() => {
-                              setDraft({ ...doc, lines: doc.lines.map((l) => ({ ...l })) });
-                              setDraftError("");
-                              setMobileDraftTab("lines");
-                            }}
+                            onClick={() => openWorkbenchDocs([doc], "single")}
                             className="px-3 py-1 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F4F5] text-xs font-medium text-[#183B6B] cursor-pointer"
                           >
                             Revisar
@@ -1024,10 +1227,10 @@ export default function AlbaranesPage() {
                 >
                   <i aria-hidden="true" className="ri-upload-cloud-2-line text-3xl text-[#183B6B] mb-2 block"></i>
                   <p className="text-sm font-semibold text-[#18181B]">
-                    Elige archivos, galería o PDF (máx. 6 páginas)
+                    Elige archivos, galería o PDF (máx. 8 archivos)
                   </p>
                   <p className="text-xs text-[#71717A] mt-1">
-                    Compatible con JPG, PNG, WebP y PDF · Compresión automática
+                    Compatible con JPG, PNG, WebP y PDF · Compresión de alta nitidez
                   </p>
                   <input
                     ref={fileInputRef}
@@ -1065,6 +1268,44 @@ export default function AlbaranesPage() {
                     <span>Hacer foto ahora</span>
                   </button>
                 </div>
+
+                {uploadFiles.length > 1 && (
+                  <div className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-3 space-y-2">
+                    <span className="text-xs font-semibold text-[#18181B] block">
+                      ¿Cómo son estos {uploadFiles.length} archivos?
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setUploadMode("separate")}
+                        className={`px-3 py-2 rounded-lg text-left text-xs border transition-colors cursor-pointer ${
+                          uploadMode === "separate"
+                            ? "bg-[#EEF2F9] border-[#183B6B] text-[#183B6B] font-semibold"
+                            : "bg-white border-[#E5E7EB] text-[#52525B] hover:text-[#18181B]"
+                        }`}
+                      >
+                        <span className="block">Archivos separados (recomendado)</span>
+                        <span className="block text-[11px] font-normal opacity-80">
+                          Cada archivo es un albarán o factura distinto
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUploadMode("combined")}
+                        className={`px-3 py-2 rounded-lg text-left text-xs border transition-colors cursor-pointer ${
+                          uploadMode === "combined"
+                            ? "bg-[#EEF2F9] border-[#183B6B] text-[#183B6B] font-semibold"
+                            : "bg-white border-[#E5E7EB] text-[#52525B] hover:text-[#18181B]"
+                        }`}
+                      >
+                        <span className="block">Un solo documento</span>
+                        <span className="block text-[11px] font-normal opacity-80">
+                          Todas las fotos son páginas del mismo documento
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {fileThumbs.length > 0 && (
                   <div className="space-y-1.5 max-h-44 overflow-y-auto">
@@ -1156,29 +1397,236 @@ export default function AlbaranesPage() {
         </div>
       )}
 
-      {/* Modal Workbench Lado a Lado */}
+      {/* Modal Workbench Lado a Lado (Soporta documento individual o lote multi-archivo) */}
       {draft && draftBreakdown && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="bg-white border border-[#E5E7EB] rounded-t-2xl sm:rounded-2xl w-full max-w-6xl h-[94dvh] sm:h-auto sm:max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
             <div className="px-4 sm:px-5 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2 bg-[#FAFAFA]">
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <h2 className="text-sm sm:text-lg font-semibold text-[#18181B] truncate">
-                  {draft.type} · {draft.number}
+                  {workbenchView === "combined" && batchDrafts.length > 1
+                    ? `Resumen conjunto · ${batchDrafts.length} documentos (${batchSummary.lineCount} productos)`
+                    : `${draft.type} · ${draft.number}`}
                 </h2>
-                <span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-full bg-[#EEF2F9] text-[#183B6B] font-medium shrink-0">
-                  IA {draft.extractionMeta?.confidence ?? 99}%
-                </span>
+                {workbenchView === "single" && (
+                  <span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-full bg-[#EEF2F9] text-[#183B6B] font-medium shrink-0">
+                    IA {draft.extractionMeta?.confidence ?? 99}%
+                  </span>
+                )}
               </div>
               <button
                 type="button"
+                disabled={savingBatch}
                 onClick={() => setDraft(null)}
                 aria-label="Cerrar revisión"
-                className="p-2 rounded-lg hover:bg-[#E5E7EB] cursor-pointer shrink-0"
+                className="p-2 rounded-lg hover:bg-[#E5E7EB] cursor-pointer shrink-0 disabled:opacity-40"
               >
                 <i aria-hidden="true" className="ri-close-line text-lg"></i>
               </button>
             </div>
 
+            {/* Selector de archivos por separado o vista conjunta (cuando hay 2+ documentos) */}
+            {batchDrafts.length > 1 && (
+              <div className="px-4 py-2 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center gap-1.5 overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setWorkbenchView("combined")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                    workbenchView === "combined"
+                      ? "bg-[#183B6B] text-white"
+                      : "bg-white border border-[#D5E0F2] text-[#183B6B] hover:bg-[#EEF2F9]"
+                  }`}
+                >
+                  Ver todo junto ({batchDrafts.length})
+                </button>
+                <span className="text-[#CBD5E1] text-xs px-0.5">|</span>
+                {batchDrafts.map((item, idx) => {
+                  const isActive = workbenchView === "single" && idx === activeDraftIdx;
+                  const isValidated = item.status === "Validado" || item.status === "Pagado";
+                  const itemTotal = taxBreakdown(item).total;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDraftIdx(idx);
+                        setWorkbenchView("single");
+                        setDraftError("");
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs shrink-0 flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                        isActive
+                          ? "bg-[#18181B] border-[#18181B] text-white font-semibold"
+                          : isValidated
+                            ? "bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]"
+                            : "bg-white border-[#E5E7EB] text-[#52525B] hover:text-[#18181B]"
+                      }`}
+                    >
+                      <span>{isValidated ? "✓" : `#${idx + 1}`}</span>
+                      <span className="truncate max-w-[140px]">
+                        {supplierName(item.supplier, item.supplierNameRaw)}
+                      </span>
+                      <span className="opacity-75">· {money(itemTotal)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {workbenchView === "combined" && batchDrafts.length > 1 ? (
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+                {/* Totales consolidados del lote */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-4 text-xs">
+                  <div>
+                    <span className="text-[#71717A] block">Archivos / Docs</span>
+                    <strong className="text-base text-[#18181B]">{batchDrafts.length}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#71717A] block">Proveedores</span>
+                    <strong className="text-base text-[#18181B]">{batchSummary.supplierCount}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#71717A] block">Base Imponible</span>
+                    <strong className="text-base text-[#18181B]">{money(batchSummary.base)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#71717A] block">IVA Conjunto</span>
+                    <strong className="text-base text-[#18181B]">{money(batchSummary.tax)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#71717A] block">Total General</span>
+                    <strong className="text-base text-[#183B6B]">{money(batchSummary.total)}</strong>
+                  </div>
+                </div>
+
+                {/* Desglose por documento / archivo */}
+                <div className="border border-[#E5E7EB] rounded-xl overflow-hidden bg-white">
+                  <div className="px-4 py-2.5 bg-[#FAFAFA] border-b border-[#E5E7EB] flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-[#52525B]">
+                      Desglose por documento y proveedor
+                    </h3>
+                    <span className="text-[11px] text-[#71717A]">
+                      Pulsa en un documento para ver su foto original y editar líneas
+                    </span>
+                  </div>
+                  <div className="divide-y divide-[#E5E7EB]">
+                    {batchDrafts.map((item, idx) => {
+                      const b = taxBreakdown(item);
+                      const delta =
+                        item.printedTotal !== undefined
+                          ? cents(b.total - item.printedTotal)
+                          : 0;
+                      const balanced = Math.abs(delta) <= 0.02;
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs hover:bg-[#FAFAFA]"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded bg-[#EEF2F9] text-[#183B6B] font-semibold">
+                                #{idx + 1}
+                              </span>
+                              <span className="font-semibold text-sm text-[#18181B]">
+                                {supplierName(item.supplier, item.supplierNameRaw)}
+                              </span>
+                              <span className="text-[#71717A]">
+                                {item.type} {item.number} · {dateLabel(item.date)}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#71717A]">
+                              {item.filenames?.join(", ") || "Archivo adjunto"} · {item.lines.length} producto(s) · Base {money(b.baseTotal)} + IVA {money(b.taxTotal)}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                            <span
+                              className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                                balanced
+                                  ? "bg-[#F0FDF4] text-[#15803D]"
+                                  : "bg-[#FFFBEB] text-[#B45309]"
+                              }`}
+                            >
+                              {item.printedTotal !== undefined
+                                ? balanced
+                                  ? "Cuadre ✓"
+                                  : `Δ ${delta.toFixed(2)} €`
+                                : "Sin pie"}
+                            </span>
+                            <strong className="text-sm text-[#183B6B]">{money(b.total)}</strong>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveDraftIdx(idx);
+                                setWorkbenchView("single");
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F4F5] text-[#183B6B] font-medium cursor-pointer"
+                            >
+                              Ver archivo →
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Todos los productos del lote juntos con etiqueta del documento */}
+                <div className="border border-[#E5E7EB] rounded-xl overflow-hidden bg-white">
+                  <div className="px-4 py-2.5 bg-[#FAFAFA] border-b border-[#E5E7EB] flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-[#52525B]">
+                      Todos los productos y conceptos ({batchSummary.lineCount})
+                    </h3>
+                    <span className="text-[11px] text-[#71717A]">
+                      Se guardarán automáticamente en Catálogo y Proveedores al validar
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-[#FAFAFA] border-b border-[#E5E7EB] text-[#71717A]">
+                        <tr>
+                          <th className="p-2.5 text-left">Doc / Proveedor</th>
+                          <th className="p-2.5 text-left">Producto / Concepto</th>
+                          <th className="p-2.5 text-right">Cant.</th>
+                          <th className="p-2.5 text-left">Ud.</th>
+                          <th className="p-2.5 text-right">Precio</th>
+                          <th className="p-2.5 text-right">Dto%</th>
+                          <th className="p-2.5 text-right">IVA%</th>
+                          <th className="p-2.5 text-right">Neto</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E7EB]">
+                        {batchDrafts.flatMap((docItem, dIdx) =>
+                          docItem.lines.map((line, lIdx) => (
+                            <tr key={`${docItem.id}-${lIdx}`} className="hover:bg-[#FAFAFA]">
+                              <td className="p-2.5 whitespace-nowrap">
+                                <span className="px-1.5 py-0.5 rounded bg-[#EEF2F9] text-[#183B6B] font-semibold mr-1.5">
+                                  #{dIdx + 1}
+                                </span>
+                                <span className="text-[#52525B]">
+                                  {supplierName(docItem.supplier, docItem.supplierNameRaw)}
+                                </span>
+                              </td>
+                              <td className="p-2.5 font-medium text-[#18181B]">
+                                {ops.products.find((p) => p.id === line.product)?.name || line.rawName}
+                              </td>
+                              <td className="p-2.5 text-right">{line.qty}</td>
+                              <td className="p-2.5 text-[#52525B]">{line.unit}</td>
+                              <td className="p-2.5 text-right">{money(line.price)}</td>
+                              <td className="p-2.5 text-right text-[#71717A]">{line.discount}%</td>
+                              <td className="p-2.5 text-right text-[#71717A]">{line.tax}%</td>
+                              <td className="p-2.5 text-right font-semibold text-[#18181B]">
+                                {money(lineBase(line))}
+                              </td>
+                            </tr>
+                          )),
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
             {/* Selector rápido móvil / iPad vertical entre Líneas y Original */}
             <div className="lg:hidden px-4 py-2 border-b border-[#E5E7EB] bg-white grid grid-cols-2 gap-2">
               <button
@@ -1631,36 +2079,65 @@ export default function AlbaranesPage() {
                 )}
               </div>
             </div>
+              </>
+            )}
 
-            <div className="px-4 sm:px-5 py-3 border-t border-[#E5E7EB] bg-white grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
-              <button
-                type="button"
-                onClick={() => handleSaveDraft("Incidencia")}
-                className="px-3 py-2 rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] text-xs font-medium cursor-pointer"
-              >
-                Incidencia
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSaveDraft("Pendiente de revisión")}
-                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-[#18181B] hover:bg-[#F4F4F5] text-xs font-medium cursor-pointer"
-              >
-                Borrador
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSaveDraft("Pagado")}
-                className="px-3 py-2 rounded-lg border border-[#D5E0F2] bg-[#EEF2F9] text-[#183B6B] hover:bg-[#E2E8F5] text-xs font-medium cursor-pointer"
-              >
-                Validar y Pagado
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSaveDraft("Validado")}
-                className="px-4 py-2 rounded-lg bg-[#183B6B] hover:bg-[#122C52] text-white text-xs font-semibold cursor-pointer"
-              >
-                ✓ Validar
-              </button>
+            <div className="px-4 sm:px-5 py-3 border-t border-[#E5E7EB] bg-white flex flex-wrap items-center justify-between gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+              <p className="text-[11px] text-[#71717A] hidden sm:block">
+                Al validar se guardan automáticamente proveedores nuevos, productos en catálogo y stock.
+              </p>
+
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end gap-2 w-full sm:w-auto">
+                {workbenchView === "single" && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={savingBatch}
+                      onClick={() => handleSaveDraft("Incidencia")}
+                      className="px-3 py-2 rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] text-xs font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      Incidencia
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingBatch}
+                      onClick={() => handleSaveDraft("Pendiente de revisión")}
+                      className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-[#18181B] hover:bg-[#F4F4F5] text-xs font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      Borrador
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingBatch}
+                      onClick={() => handleSaveDraft("Pagado")}
+                      className="px-3 py-2 rounded-lg border border-[#D5E0F2] bg-[#EEF2F9] text-[#183B6B] hover:bg-[#E2E8F5] text-xs font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      Validar y Pagado
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingBatch}
+                      onClick={() => handleSaveDraft("Validado")}
+                      className="px-4 py-2 rounded-lg bg-[#183B6B] hover:bg-[#122C52] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {savingBatch ? "Guardando..." : "✓ Validar este"}
+                    </button>
+                  </>
+                )}
+
+                {batchDrafts.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={savingBatch}
+                    onClick={() => handleValidateBatch(batchDrafts, "Validado", true)}
+                    className="col-span-2 sm:col-span-1 px-4 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {savingBatch
+                      ? "Guardando catálogo..."
+                      : `✓ Validar y guardar todo (${batchDrafts.length} docs)`}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

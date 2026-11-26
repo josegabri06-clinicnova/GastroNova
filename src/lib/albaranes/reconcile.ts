@@ -301,6 +301,8 @@ export function reconcileExtraction(
 
     if (price <= 0.005 && (printedLineTotal ?? 0) === 0) {
       notes.push("Incl. / coste 0,00 €");
+    } else if (printedLineTotal !== undefined && printedLineTotal < 0 && price > 0) {
+      price = -price;
     } else if (printedLineTotal !== undefined && printedLineTotal >= 0) {
       const calc = cents(qty * price * (1 - discount / 100));
       if (Math.abs(calc - printedLineTotal) >= 0.009) {
@@ -311,8 +313,8 @@ export function reconcileExtraction(
           if (
             exactDto >= 0 &&
             exactDto <= 100 &&
-            Math.abs(exactDto - discount) <= 0.25 &&
-            Math.abs(fixedCalc - printedLineTotal) < 0.005
+            Math.abs(exactDto - discount) <= 0.35 &&
+            Math.abs(fixedCalc - printedLineTotal) < 0.009
           ) {
             warnings.push(
               `Descuento truncado en papel en «${product?.name ?? cleanName}» (${discount} % → ${exactDto.toFixed(2)} %) ajustado al neto impreso (${printedLineTotal.toFixed(2)} €).`,
@@ -324,7 +326,7 @@ export function reconcileExtraction(
             Math.round((printedLineTotal / qty) * 10000) / 10000;
           const fixedCalc = cents(qty * exactPrice);
           const relDiff = price > 0 ? Math.abs(exactPrice - price) / price : 1;
-          if (relDiff <= 0.05 && Math.abs(fixedCalc - printedLineTotal) < 0.005) {
+          if (relDiff <= 0.08 && Math.abs(fixedCalc - printedLineTotal) < 0.009) {
             warnings.push(
               `Tarifa «${product?.name ?? cleanName}» (${price.toFixed(2)} €) ajustada al neto impreso (${printedLineTotal.toFixed(2)} € → ${exactPrice.toFixed(4)} €/${row.unit ?? product?.unit ?? "ud"}).`,
             );

@@ -83,9 +83,9 @@ interface RestaurantContextValue {
   opsLoading: boolean;
   migrationRequired: boolean;
 
-  upsertSupplier: (supplier: SupplierRecord) => Promise<void>;
-  upsertProduct: (product: ProductRecord) => Promise<void>;
-  saveDocument: (doc: PurchaseDoc) => Promise<void>;
+  upsertSupplier: (supplier: SupplierRecord) => Promise<SupplierRecord>;
+  upsertProduct: (product: ProductRecord) => Promise<ProductRecord>;
+  saveDocument: (doc: PurchaseDoc) => Promise<PurchaseDoc>;
   deleteDocuments: (ids: string[]) => Promise<void>;
   upsertRecipe: (recipe: RecipeRecord) => Promise<void>;
   addAdjustment: (adj: InventoryAdjustment) => Promise<void>;
@@ -395,34 +395,79 @@ export function RestaurantProvider({ children }: { children: React.ReactNode }) 
   );
 
   const upsertSupplier = useCallback(
-    async (supplier: SupplierRecord) => {
+    async (supplier: SupplierRecord): Promise<SupplierRecord> => {
       updateOps((prev) => ({
         ...prev,
         suppliers: [supplier, ...prev.suppliers.filter((s) => s.id !== supplier.id)],
       }));
-      await syncRemote({ action: "upsert_supplier", supplier });
+      const res = await syncRemote({ action: "upsert_supplier", supplier });
+      const persistedId = res?.success && res?.id ? String(res.id) : supplier.id;
+      const persisted: SupplierRecord = { ...supplier, id: persistedId };
+      if (persistedId !== supplier.id) {
+        updateOps((prev) => ({
+          ...prev,
+          suppliers: [
+            persisted,
+            ...prev.suppliers.filter((s) => s.id !== supplier.id && s.id !== persistedId),
+          ],
+          documents: prev.documents.map((d) =>
+            d.supplier === supplier.id ? { ...d, supplier: persistedId } : d,
+          ),
+        }));
+      }
+      return persisted;
     },
     [updateOps, syncRemote],
   );
 
   const upsertProduct = useCallback(
-    async (product: ProductRecord) => {
+    async (product: ProductRecord): Promise<ProductRecord> => {
       updateOps((prev) => ({
         ...prev,
         products: [product, ...prev.products.filter((p) => p.id !== product.id)],
       }));
-      await syncRemote({ action: "upsert_product", product });
+      const res = await syncRemote({ action: "upsert_product", product });
+      const persistedId = res?.success && res?.id ? String(res.id) : product.id;
+      const persisted: ProductRecord = { ...product, id: persistedId };
+      if (persistedId !== product.id) {
+        updateOps((prev) => ({
+          ...prev,
+          products: [
+            persisted,
+            ...prev.products.filter((p) => p.id !== product.id && p.id !== persistedId),
+          ],
+          documents: prev.documents.map((d) => ({
+            ...d,
+            lines: d.lines.map((l) =>
+              l.product === product.id ? { ...l, product: persistedId } : l,
+            ),
+          })),
+        }));
+      }
+      return persisted;
     },
     [updateOps, syncRemote],
   );
 
   const saveDocument = useCallback(
-    async (doc: PurchaseDoc) => {
+    async (doc: PurchaseDoc): Promise<PurchaseDoc> => {
       updateOps((prev) => ({
         ...prev,
         documents: [doc, ...prev.documents.filter((d) => d.id !== doc.id)],
       }));
-      await syncRemote({ action: "save_document", document: doc });
+      const res = await syncRemote({ action: "save_document", document: doc });
+      const persistedId = res?.success && res?.id ? String(res.id) : doc.id;
+      const persisted: PurchaseDoc = { ...doc, id: persistedId };
+      if (persistedId !== doc.id) {
+        updateOps((prev) => ({
+          ...prev,
+          documents: [
+            persisted,
+            ...prev.documents.filter((d) => d.id !== doc.id && d.id !== persistedId),
+          ],
+        }));
+      }
+      return persisted;
     },
     [updateOps, syncRemote],
   );
